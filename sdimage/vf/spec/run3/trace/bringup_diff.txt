@@ -1,0 +1,177 @@
+bring-up window = app start .. first VENC_GET_STREAM of the 2nd channel (+0.5 ms); key = hw_key
+  run1: end 45.5126 s, records per role {'main': 32, 'ptz_calibration': 38, 'media': 450, 'isp': 53, 'npu_person': 3, 'sd_feeder': 13, 'osd': 4, 'sound_ai': 19}
+  run2: end 45.5167 s, records per role {'main': 32, 'ptz_calibration': 38, 'media': 451, 'isp': 53, 'npu_person': 3, 'sd_feeder': 13, 'osd': 4, 'sound_ai': 19}
+  run3: end 31.3744 s, records per role {'main': 30, 'media': 452, 'isp': 43, 'npu_person': 3, 'sd_feeder': 10, 'osd': 4, 'sound_ai': 19}
+
+====================================================================================================
+run1 vs run2
+ [main]
+   32 vs 32 device records, 0 difference blocks, similarity 1.0000
+ [ptz_calibration]
+   38 vs 38 device records, 0 difference blocks, similarity 1.0000
+ [media]
+   450 vs 451 device records, 1 difference blocks, similarity 0.9989
+   -- insert run1[450:450] / run2[450:451]
+      run2   45.5166 /dev/venc XM_IOCTL_VENC_GET_BUF_INFO 0x80204509 in=00000b3f00000000000020cf0000000000f0070060000000010000002c110000 out=0060493e000000000000c0ce000000000040380060000000010000002b110000 -> 0
+ [isp]
+   53 vs 53 device records, 0 difference blocks, similarity 1.0000
+ [npu_person]
+   3 vs 3 device records, 0 difference blocks, similarity 1.0000
+ [sd_feeder]
+   13 vs 13 device records, 0 difference blocks, similarity 1.0000
+ [osd]
+   4 vs 4 device records, 0 difference blocks, similarity 1.0000
+ [sound_ai]
+   19 vs 19 device records, 0 difference blocks, similarity 1.0000
+
+====================================================================================================
+run1 vs run3
+ [main]
+   32 vs 30 device records, 2 difference blocks, similarity 0.9032
+   -- delete run1[4:8] / run3[4:4]
+      run1    1.0259 open(/dev/stepper0) -> fd 6
+      run1    1.0261 open(/dev/stepper1) -> fd 7
+      run1   14.0708 /dev/stepper0 read 706f733a20302c207374617475733a2069646c652c206c696d6974733a205b2d3434382c203434385d0a -> 42
+      run1   14.0845 /dev/stepper0 read 706f733a20302c207374617475733a2069646c652c206c696d6974733a205b2d3434382c203434385d0a -> 42
+   -- insert run1[27:27] / run3[23:25]
+      run3    0.9246 open(/dev/stepper0) -> fd 8
+      run3    0.9249 open(/dev/stepper1) -> fd 9
+ [ptz_calibration]
+   38 vs 0 device records, 1 difference blocks, similarity 0.0000
+   -- delete run1[0:38] / run3[0:0]
+      run1    1.0267 /dev/stepper0 write 352030 -> 3
+      run1    1.0448 /dev/stepper0 write 30203839362c31353030 -> 10
+      run1    1.5585 /dev/stepper0 read 706f733a203331392c207374617475733a206d6f76696e672c206c696d6974733a205b2d323134373438333634382c20323134373438333634375d0a -> 60
+      run1    2.0726 /dev/stepper0 read 706f733a203633382c207374617475733a206d6f76696e672c206c696d6974733a205b2d323134373438333634382c20323134373438333634375d0a -> 60
+      run1    2.5866 /dev/stepper0 read 706f733a203839362c207374617475733a2069646c652c206c696d6974733a205b2d323134373438333634382c20323134373438333634375d0a -> 58
+      run1    2.6005 /dev/stepper0 write 30202d3434382c31353030 -> 11
+      run1    3.1145 /dev/stepper0 read 706f733a203537372c207374617475733a206d6f76696e672c206c696d6974733a205b2d323134373438333634382c20323134373438333634375d0a -> 60
+      run1    3.6286 /dev/stepper0 read 706f733a203434382c207374617475733a2069646c652c206c696d6974733a205b2d323134373438333634382c20323134373438333634375d0a -> 58
+      run1    3.6425 /dev/stepper0 write 34 -> 1
+      run1    3.6610 /dev/stepper0 write 3520383936 -> 5
+      run1    3.6799 /dev/stepper1 write 352030 -> 3
+      run1    3.6966 /dev/stepper1 write 3020343039362c31353030 -> 11
+      run1 ... 26 more
+ [media]
+   450 vs 452 device records, 5 difference blocks, similarity 0.9889
+   -- replace run1[43:44] / run3[43:44]
+      run1   45.1149 /dev/isp XM_IOCTL_ISP_OPEN_PIPE 0x40b44d01 in=00090000c006000000000000100100000000000002000100010000000630000000000000000000000000000000000000 -> 0
+      run3   31.0240 /dev/isp XM_IOCTL_ISP_OPEN_PIPE 0x40b44d01 in=00090000c006000000000000100100000000000002000100010000000630000000000000000000000000000000000000 -> 0
+      word diff XM_IOCTL_ISP_OPEN_PIPE in: +0xac(+172) 0xfc00->0xd800
+      word diff XM_IOCTL_ISP_OPEN_PIPE out: +0xac(+172) 0xfc00->0xd800
+   -- replace run1[308:309] / run3[308:309]
+      run1   45.2061 /dev/venc _IOW('E',0x30,104) 0x40684530 in=60000000000a000080070000004038000200000001000000000a00008007000001000000000000000000000000000000 -> 0
+      run3   31.1149 /dev/venc _IOW('E',0x30,104) 0x40684530 in=60000000000a000080070000004038000200000001000000000a00008007000001000000000000000000000000000000 -> 0
+      word diff _IOW('E',0x30,104) in: +0x50(+80) 0x1000->0xc00
+      word diff _IOW('E',0x30,104) out: +0x50(+80) 0x1000->0xc00
+   -- replace run1[310:311] / run3[310:312]
+      run1   45.2065 /dev/venc _IOW('E',0x02,272) 0x41104502 in=00000000000000000000000000000000030000000300000005000000050000000800000008000000080000000f000000 -> 0
+      run3   31.1152 /dev/venc _IOW('E',0x02,272) 0x41104502 in=00000000000000000000000000000000030000000300000005000000050000000800000008000000080000000f000000 -> 0
+      run3   31.1154 open(/mnt/config/swann_config.dat) -> fd 32
+   -- replace run1[314:315] / run3[315:316]
+      run1   45.2071 /dev/venc _IOW('E',0x02,272) 0x41104502 in=00000000000000000000000000000000030000000300000005000000050000000800000008000000080000000f000000 -> 0
+      run3   31.1172 /dev/venc _IOW('E',0x02,272) 0x41104502 in=00000000000000000000000000000000030000000300000005000000050000000800000008000000080000000f000000 -> 0
+      word diff _IOW('E',0x02,272) in: +0xec(+236) 0x16->0x1a, +0xf0(+240) 0x24->0x28, +0xf4(+244) 0x14->0x1a, +0xfc(+252) 0xbf9256c3->0xbf9156c3, +0x10c(+268) 0xbf98dea1->0xbf97dea1
+      word diff _IOW('E',0x02,272) out: +0xec(+236) 0x16->0x1a, +0xf0(+240) 0x24->0x28, +0xf4(+244) 0x14->0x1a, +0xfc(+252) 0xbf9256c3->0xbf9156c3, +0x10c(+268) 0xbf98dea1->0xbf97dea1
+   -- insert run1[450:450] / run3[451:452]
+      run3   31.3744 /dev/venc XM_IOCTL_VENC_GET_BUF_INFO 0x80204509 in=00000b3f00000000000080ce0000000000f00700600000000100000026110000 out=0060493e00000000000040ce0000000000403800600000000100000025110000 -> 0
+ [isp]
+   53 vs 43 device records, 1 difference blocks, similarity 0.8958
+   -- delete run1[43:53] / run3[43:43]
+      run1   45.5072 /dev/isp XM_IOCTL_ISP_GET_STAT_BUFF 0x80204d09 in=0000000000000000000000000000000000000000000000000000000000000000 out=00000000c817000000d0ec3d00000000000000000800000000c0ec3d00000000 -> 0
+      run1   45.5075 /dev/sys _IOR('Y',0x04,8) 0x80085904 in=38b277b614555000 out=062d3f0800000000 -> 0
+      run1   45.5076 /dev/isp XM_IOCTL_ISP_PUT_STAT_BUFF 0x40204d0a in=00000000c817000000d0ec3d00000000000000000800000000c0ec3d00000000 -> 0
+      run1   45.5077 /dev/isp XM_IOCTL_ISP_GET_ALG_BUFF 0x80204d05 in=062d3f0800000000210300000ac783924803c0b60000000001000000b8b277b6 out=0000000035a907c000e0eb3d000000000000000035a907c000a0ec3d00000000 -> 0
+      run1   45.5079 /dev/mmz_userdev XM_IOC_MMB_FLUSH_DCACHE_DIRTY 0x400c6432 in=00a0ec3d00d079b600010000 -> 0
+      run1   45.5080 /dev/mmz_userdev XM_IOC_MMB_FLUSH_DCACHE_DIRTY 0x400c6432 in=00e0eb3d001079b600240000 -> 0
+      run1   45.5080 /dev/isp XM_IOCTL_ISP_PUT_ALG_BUFF 0x40204d06 in=0000000035a907c000e0eb3d000000000000000035a907c000a0ec3d00000000 -> 0
+      run1   45.5081 /dev/sys _IOR('Y',0x04,8) 0x80085904 in=08b277b614555000 out=272f3f0800000000 -> 0
+      run1   45.5081 /dev/sys _IOR('Y',0x04,8) 0x80085904 in=60b277b614555000 out=6a2f3f0800000000 -> 0
+      run1   45.5082 /dev/isp XM_IOCTL_ISP_WAIT_FRAME_START 0x00004d07 -> 0
+ [npu_person]
+   3 vs 3 device records, 0 difference blocks, similarity 1.0000
+ [sd_feeder]
+   13 vs 10 device records, 1 difference blocks, similarity 0.8696
+   -- delete run1[10:13] / run3[10:10]
+      run1   45.4827 /dev/venc _IOW('E',0x27,208) 0x40d04527 in=e8030000044b560000000000000000000000000000000000104b5600a96cd49eefb8a0d63c048a1600000000f4dec1b5 -> 0
+      run1   45.4828 /dev/vpss XM_IOCTL_VPSS_RELEASE_OCHN_FRAME 0x40a05016 in=06000000c0030000d0020000000000000036b13d000000000036b13d000000000036b13d0000000000c2bb3d00000000 -> 0
+      run1   45.4829 /dev/vpss XM_IOCTL_VPSS_ACQUIRE_OCHN_FRAME 0xc0085015 in=e8030000c8dfc1b5 -> 0
+ [osd]
+   4 vs 4 device records, 0 difference blocks, similarity 1.0000
+ [sound_ai]
+   19 vs 19 device records, 0 difference blocks, similarity 1.0000
+
+====================================================================================================
+run2 vs run3
+ [main]
+   32 vs 30 device records, 2 difference blocks, similarity 0.9032
+   -- delete run2[4:8] / run3[4:4]
+      run2    1.0257 open(/dev/stepper0) -> fd 6
+      run2    1.0259 open(/dev/stepper1) -> fd 7
+      run2   14.0705 /dev/stepper0 read 706f733a20302c207374617475733a2069646c652c206c696d6974733a205b2d3434382c203434385d0a -> 42
+      run2   14.0841 /dev/stepper0 read 706f733a20302c207374617475733a2069646c652c206c696d6974733a205b2d3434382c203434385d0a -> 42
+   -- insert run2[27:27] / run3[23:25]
+      run3    0.9246 open(/dev/stepper0) -> fd 8
+      run3    0.9249 open(/dev/stepper1) -> fd 9
+ [ptz_calibration]
+   38 vs 0 device records, 1 difference blocks, similarity 0.0000
+   -- delete run2[0:38] / run3[0:0]
+      run2    1.0265 /dev/stepper0 write 352030 -> 3
+      run2    1.0443 /dev/stepper0 write 30203839362c31353030 -> 10
+      run2    1.5582 /dev/stepper0 read 706f733a203331382c207374617475733a206d6f76696e672c206c696d6974733a205b2d323134373438333634382c20323134373438333634375d0a -> 60
+      run2    2.0722 /dev/stepper0 read 706f733a203633372c207374617475733a206d6f76696e672c206c696d6974733a205b2d323134373438333634382c20323134373438333634375d0a -> 60
+      run2    2.5862 /dev/stepper0 read 706f733a203839362c207374617475733a2069646c652c206c696d6974733a205b2d323134373438333634382c20323134373438333634375d0a -> 58
+      run2    2.6002 /dev/stepper0 write 30202d3434382c31353030 -> 11
+      run2    3.1142 /dev/stepper0 read 706f733a203537382c207374617475733a206d6f76696e672c206c696d6974733a205b2d323134373438333634382c20323134373438333634375d0a -> 60
+      run2    3.6282 /dev/stepper0 read 706f733a203434382c207374617475733a2069646c652c206c696d6974733a205b2d323134373438333634382c20323134373438333634375d0a -> 58
+      run2    3.6421 /dev/stepper0 write 34 -> 1
+      run2    3.6607 /dev/stepper0 write 3520383936 -> 5
+      run2    3.6798 /dev/stepper1 write 352030 -> 3
+      run2    3.6963 /dev/stepper1 write 3020343039362c31353030 -> 11
+      run2 ... 26 more
+ [media]
+   451 vs 452 device records, 4 difference blocks, similarity 0.9900
+   -- replace run2[43:44] / run3[43:44]
+      run2   45.1144 /dev/isp XM_IOCTL_ISP_OPEN_PIPE 0x40b44d01 in=00090000c006000000000000100100000000000002000100010000000630000000000000000000000000000000000000 -> 0
+      run3   31.0240 /dev/isp XM_IOCTL_ISP_OPEN_PIPE 0x40b44d01 in=00090000c006000000000000100100000000000002000100010000000630000000000000000000000000000000000000 -> 0
+      word diff XM_IOCTL_ISP_OPEN_PIPE in: +0xac(+172) 0xfc00->0xd800
+      word diff XM_IOCTL_ISP_OPEN_PIPE out: +0xac(+172) 0xfc00->0xd800
+   -- replace run2[308:309] / run3[308:309]
+      run2   45.2055 /dev/venc _IOW('E',0x30,104) 0x40684530 in=60000000000a000080070000004038000200000001000000000a00008007000001000000000000000000000000000000 -> 0
+      run3   31.1149 /dev/venc _IOW('E',0x30,104) 0x40684530 in=60000000000a000080070000004038000200000001000000000a00008007000001000000000000000000000000000000 -> 0
+      word diff _IOW('E',0x30,104) in: +0x50(+80) 0x1000->0xc00
+      word diff _IOW('E',0x30,104) out: +0x50(+80) 0x1000->0xc00
+   -- replace run2[310:311] / run3[310:312]
+      run2   45.2058 /dev/venc _IOW('E',0x02,272) 0x41104502 in=00000000000000000000000000000000030000000300000005000000050000000800000008000000080000000f000000 -> 0
+      run3   31.1152 /dev/venc _IOW('E',0x02,272) 0x41104502 in=00000000000000000000000000000000030000000300000005000000050000000800000008000000080000000f000000 -> 0
+      run3   31.1154 open(/mnt/config/swann_config.dat) -> fd 32
+   -- replace run2[314:315] / run3[315:316]
+      run2   45.2065 /dev/venc _IOW('E',0x02,272) 0x41104502 in=00000000000000000000000000000000030000000300000005000000050000000800000008000000080000000f000000 -> 0
+      run3   31.1172 /dev/venc _IOW('E',0x02,272) 0x41104502 in=00000000000000000000000000000000030000000300000005000000050000000800000008000000080000000f000000 -> 0
+      word diff _IOW('E',0x02,272) in: +0xec(+236) 0x16->0x1a, +0xf0(+240) 0x24->0x28, +0xf4(+244) 0x14->0x1a, +0xfc(+252) 0xbf9256c3->0xbf9156c3, +0x10c(+268) 0xbf98dea1->0xbf97dea1
+      word diff _IOW('E',0x02,272) out: +0xec(+236) 0x16->0x1a, +0xf0(+240) 0x24->0x28, +0xf4(+244) 0x14->0x1a, +0xfc(+252) 0xbf9256c3->0xbf9156c3, +0x10c(+268) 0xbf98dea1->0xbf97dea1
+ [isp]
+   53 vs 43 device records, 1 difference blocks, similarity 0.8958
+   -- delete run2[43:53] / run3[43:43]
+      run2   45.5110 /dev/isp XM_IOCTL_ISP_GET_STAT_BUFF 0x80204d09 in=0000000000000000000000000000000000000000000000000000000000000000 out=00000000c817000000d0ec3d00000000000000000800000000c0ec3d00000000 -> 0
+      run2   45.5113 /dev/sys _IOR('Y',0x04,8) 0x80085904 in=385272b614555000 out=4cf4941400000000 -> 0
+      run2   45.5114 /dev/isp XM_IOCTL_ISP_PUT_STAT_BUFF 0x40204d0a in=00000000c817000000d0ec3d00000000000000000800000000c0ec3d00000000 -> 0
+      run2   45.5115 /dev/isp XM_IOCTL_ISP_GET_ALG_BUFF 0x80204d05 in=4cf4941400000000f100000017decf0048a37ab60000000001000000b85272b6 out=0000000035a907c000e0eb3d000000000000000035a907c000a0ec3d00000000 -> 0
+      run2   45.5117 /dev/mmz_userdev XM_IOC_MMB_FLUSH_DCACHE_DIRTY 0x400c6432 in=00a0ec3d007074b600010000 -> 0
+      run2   45.5118 /dev/mmz_userdev XM_IOC_MMB_FLUSH_DCACHE_DIRTY 0x400c6432 in=00e0eb3d00b073b600240000 -> 0
+      run2   45.5118 /dev/isp XM_IOCTL_ISP_PUT_ALG_BUFF 0x40204d06 in=0000000035a907c000e0eb3d000000000000000035a907c000a0ec3d00000000 -> 0
+      run2   45.5119 /dev/sys _IOR('Y',0x04,8) 0x80085904 in=085272b614555000 out=5ef6941400000000 -> 0
+      run2   45.5120 /dev/sys _IOR('Y',0x04,8) 0x80085904 in=605272b614555000 out=a0f6941400000000 -> 0
+      run2   45.5120 /dev/isp XM_IOCTL_ISP_WAIT_FRAME_START 0x00004d07 -> 0
+ [npu_person]
+   3 vs 3 device records, 0 difference blocks, similarity 1.0000
+ [sd_feeder]
+   13 vs 10 device records, 1 difference blocks, similarity 0.8696
+   -- delete run2[10:13] / run3[10:10]
+      run2   45.4821 /dev/venc _IOW('E',0x27,208) 0x40d04527 in=e8030000044b560000000000000000000000000000000000104b560077998f4af28b7d8930380b9200000000f47ebcb5 -> 0
+      run2   45.4822 /dev/vpss XM_IOCTL_VPSS_RELEASE_OCHN_FRAME 0x40a05016 in=06000000c0030000d0020000000000000036b13d000000000036b13d000000000036b13d0000000000c2bb3d00000000 -> 0
+      run2   45.4822 /dev/vpss XM_IOCTL_VPSS_ACQUIRE_OCHN_FRAME 0xc0085015 in=e8030000c87fbcb5 -> 0
+ [osd]
+   4 vs 4 device records, 0 difference blocks, similarity 1.0000
+ [sound_ai]
+   19 vs 19 device records, 0 difference blocks, similarity 1.0000

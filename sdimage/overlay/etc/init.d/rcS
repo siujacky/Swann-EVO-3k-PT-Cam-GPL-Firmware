@@ -1,0 +1,34 @@
+#!/bin/sh
+# cctv-sd rcS: runs /etc/init.d/S??* only. The vendor's /mnt/app/scripts
+# (eFuse programming + Swann cloud agent start-up) are deliberately NOT run.
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+
+# Hide the flash controller's raw command interface before anything else runs:
+# /proc/flash/regop/spinor (+ spinor.data) takes raw SPI-NOR commands - read, erase or program
+# any flash address, past the read-only partition flags. Nothing on the camera uses it.
+# /dev/null is bind-mounted over each file there: it reads as empty, writes go nowhere.
+# Linux only: U-Boot (recovery, sd_boot.py flash) never runs Linux, so it is not affected.
+# /dev is the kernel's devtmpfs ("devtmpfs: mounted" before init), so /dev/null exists here.
+for f in /proc/flash/regop/*; do
+    [ -f "$f" ] || continue
+    if [ -c /dev/null ] && mount -o bind /dev/null "$f" && [ -c "$f" ]; then
+        echo "[sd] raw flash interface hidden: $f"
+    else
+        echo "[sd] WARNING: raw flash interface NOT hidden: $f"
+    fi
+done
+
+ifconfig lo up
+echo "[sd] $(cat /etc/sd-image-version)"
+# never stay halted: reboot 10 s after a kernel panic, and treat an oops as a panic
+# (onvifd also feeds the SoC's hardware watchdog: a frozen system resets within 60 s)
+echo 10 > /proc/sys/kernel/panic
+echo 1 > /proc/sys/kernel/panic_on_oops
+
+for i in /etc/init.d/S??* ; do
+    [ ! -f "$i" ] && continue
+    echo "[sd] $i start"
+    $i start
+done
+
+echo "[sd] init done"

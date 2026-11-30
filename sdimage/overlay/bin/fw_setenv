@@ -1,0 +1,5 @@
+#!/bin/sh
+# cctv-sd: never modify the U-Boot environment from Linux (belt and braces -
+# the env MTD partition is also read-only via mtdparts=...ro).
+echo "[sd] fw_setenv blocked: $*" >> /tmp/fw_setenv.log
+exit 0

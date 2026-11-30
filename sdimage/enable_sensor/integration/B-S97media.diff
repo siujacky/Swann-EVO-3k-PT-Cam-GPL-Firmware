@@ -1,0 +1,21 @@
+# sdimage/overlay/etc/init.d/S97media: against the file with sha256 1c5e68b16324dd10a764a71e70b221bca021bc07a9355a96ffde42648e3c8bfd
+--- a/sdimage/overlay/etc/init.d/S97media
++++ b/sdimage/overlay/etc/init.d/S97media
+@@ -71,7 +71,16 @@
+     insmod /mnt/data/modules/gpio_driver.ko
+     kmod_ours motor ||
+     insmod /mnt/data/modules/motor.ko
+-    cd /mnt/app && ./enable_sensor
++    # sensor master clock (24 MHz) on + a 200 us reset pulse, before the vendor app probes the
++    # sensor over I2C. cctv-sd's own tool (sdimage/enable_sensor) makes the same system calls as
++    # the vendor's /mnt/app/enable_sensor and prints the same lines. It is kept off the PATH: run
++    # by hand while the app streams, it would stop the sensor clock under the live ISP.
++    if [ -x /usr/libexec/cctv/enable_sensor ]; then
++        echo "[sd] media: sensor clock + reset (cctv-sd enable_sensor)"
++        /usr/libexec/cctv/enable_sensor
++    else
++        echo "[sd] media: WARNING /usr/libexec/cctv/enable_sensor missing - the sensor is not powered before the app starts"
++    fi
+     ;;
+ esac
+ exit 0

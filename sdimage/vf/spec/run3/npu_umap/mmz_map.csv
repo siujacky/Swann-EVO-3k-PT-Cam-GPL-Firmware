@@ -1,0 +1,57 @@
+phys,end,bytes,kb,name,kvirt,flags,gap_before,role
+0x3C300000,0x3C300FFF,4096,4,sys_scale_coef,0xC4B9F000,0x1,0,kernel: VPSS/VGS scaler coefficient table (sys)
+0x3C301000,0x3C301FFF,4096,4,usr_level,0xC4BF2000,0x1,0,LOGMPP_GET_BUF_INFO buffer the app USER_REMAPs (user-side log levels)
+0x3C302000,0x3C302FFF,4096,4,vgs_reg_node,0xC4C06000,0x1,0,kernel: VGS register node list
+0x3C303000,0x3D81AFFF,22118400,21600,VbPool,0x00000000,0x0,0,common VB pool (VB_SET_CONFIG)
+0x3D81B000,0x3D81BFFF,4096,4,VbPool_supC,0xCE016000,0x3,0,"per-pool supplement block (frame-info private area, VPSS frame +112/+120)"
+0x3D81C000,0x3DD0DFFF,5185536,5064,VbPool,0x00000000,0x0,0,common VB pool (VB_SET_CONFIG)
+0x3DD0E000,0x3DD0EFFF,4096,4,VbPool_supC,0xCE018000,0x3,0,"per-pool supplement block (frame-info private area, VPSS frame +112/+120)"
+0x3DD0F000,0x3DEB4FFF,1728512,1688,VbPool,0x00000000,0x0,0,common VB pool (VB_SET_CONFIG)
+0x3DEB5000,0x3DEB5FFF,4096,4,VbPool_supC,0xCE01A000,0x3,0,"per-pool supplement block (frame-info private area, VPSS frame +112/+120)"
+0x3DEB6000,0x3DEBDFFF,32768,32,vi_ldc_mesh,0xCE058000,0x1,0,"kernel: VI LDC mesh (LDC disabled, still allocated)"
+0x3DEBE000,0x3DEC9FFF,49152,48,isp_be_buff,0xCE0D0000,0x3,0,ISP BE register slots 5 x 0x2400 (app REMAP_CACHED 0xb400)
+0x3DECA000,0x3DECAFFF,4096,4,isp_fe_buff,0xCE0C3000,0x3,0,ISP FE buffer 0x100 used
+0x3DECB000,0x3DECBFFF,4096,4,isp_frame_info_,0xCE0C5000,0x3,0,"ISP frame info (0x58 used, umap isp ALG INFO)"
+0x3DECC000,0x3DECCFFF,4096,4,isp_fe_stat,0xCE0C7000,0x3,0,ISP FE statistics (8 B used)
+0x3DECD000,0x3DECFFFF,12288,12,isp_be_stat,0xCE0E0000,0x3,0,ISP BE statistics 2 x 0x17c8
+0x3DED0000,0x3DED0FFF,4096,4,isp_attr_buff,0xCE0C9000,0x3,0,"ISP FE/BE stat attributes (5 x 8 + 5 x 0x40, umap isp STAT INFO)"
+0x3DED1000,0x3DED4FFF,16384,16,isp_user_proc,0xCE0E4000,0x3,0,ISP library status text (ISP_GET_PROC_BUFF_INFO)
+0x3DED5000,0x3E486FFF,5971968,5832,pipe1_y3d,0x00000000,0x0,0,"VPSS pipe 1 3DNR reference frame (2304x1728 YUV420 = 5,971,968 B)"
+0x3E487000,0x3E487FFF,4096,4,vpss1_luma,0xCE125000,0x1,0,kernel: VPSS group 1 luma statistics
+0x3E488000,0x3E488FFF,4096,4,vpss1_luma_chec,0xCE127000,0x1,0,kernel: VPSS group 1 luma check
+0x3E489000,0x3E489FFF,4096,4,h264e0_Node,0xCE153000,0x3,0,H.264 chn 0 node list
+0x3E48A000,0x3E495FFF,49152,48,h264e0_cabac,0xCE160000,0x3,0,H.264 chn 0 CABAC context
+0x3E496000,0x3E81BFFF,3694592,3608,h264e0_Str0,0xCE400000,0x1,0,"H.264 chn 0 stream ring (GET_BUF_INFO 0x384000, app mmaps 2x)"
+0x3E81C000,0x3E89CFFF,528384,516,h264e0_Str_Ring,0xCE200000,0x1,0,H.264 chn 0 second stream area
+0x3E89D000,0x3E90DFFF,462848,452,h264e0_mv_out,0xCE300000,0x3,0,H.264 chn 0 motion vectors
+0x3E90E000,0x3E90EFFF,4096,4,h264e0_pic_info,0xCE15B000,0x1,0,H.264 chn 0 picture info (private VB pools 3/4)
+0x3E90F000,0x3E90FFFF,4096,4,h264e0_pic_info,0xCE15D000,0x1,0,H.264 chn 0 picture info (private VB pools 3/4)
+0x3E910000,0x3F0A2FFF,7942144,7756,h264e0_rcn0,0x00000000,0x0,0,H.264 chn 0 reconstruction/reference frame (private VB pool 5)
+0x3F0A3000,0x3F0A3FFF,4096,4,h264e1_Node,0xCE183000,0x3,0,H.264 chn 1 node list
+0x3F0A4000,0x3F0AFFFF,49152,48,h264e1_cabac,0xCE190000,0x3,0,H.264 chn 1 CABAC context
+0x3F0B0000,0x3F130FFF,528384,516,h264e1_Str0,0xCE800000,0x1,0,"H.264 chn 1 stream ring (GET_BUF_INFO 0x7f000, app mmaps 2x)"
+0x3F131000,0x3F1B1FFF,528384,516,h264e1_Str_Ring,0xCE900000,0x1,0,H.264 chn 1 second stream area
+0x3F1B2000,0x3F1C1FFF,65536,64,h264e1_mv_out,0xCE1A0000,0x3,0,H.264 chn 1 motion vectors
+0x3F1C2000,0x3F1C2FFF,4096,4,h264e1_pic_info,0xCE18B000,0x1,0,H.264 chn 1 picture info (private VB pools 6/7)
+0x3F1C3000,0x3F1C3FFF,4096,4,h264e1_pic_info,0xCE18D000,0x1,0,H.264 chn 1 picture info (private VB pools 6/7)
+0x3F1C4000,0x3F2D4FFF,1118208,1092,h264e1_rcn0,0x00000000,0x0,0,H.264 chn 1 reconstruction/reference frame (private VB pool 8)
+0x3F2D5000,0x3F37FFFF,700416,684,jpege2_str,0xCEA00000,0x1,0,MJPEG chn 2 stream ring (GET_BUF_INFO 0xa9000; never used)
+0x3F380000,0x3F57FFFF,2097152,2048,npu_work_mem,0x00000000,0x0,0,"NPU work memory of the person/pet model (app ALLOC, REMAP_CACHED); outputs at seg*64K"
+0x3F580000,0x3F5A4FFF,151552,148,rgn_pin_pon0,0xCE2C0000,0x1,0,"OSD canvas handle 0 (date/time, chn 0)"
+0x3F5A5000,0x3F5B1FFF,53248,52,rgn_pin_pon1,0xCE2A0000,0x1,0,"OSD canvas handle 1 (name, chn 0)"
+0x3F5B2000,0x3F5C0FFF,61440,60,rgn_pin_pon2,0xCE380000,0x1,0,"OSD canvas handle 2 (logo, chn 0)"
+0x3F5C1000,0x3F5C4FFF,16384,16,rgn_pin_pon3,0xCE2B8000,0x1,0,"OSD canvas handle 3 (date/time, chn 1)"
+0x3F5C5000,0x3F5C6FFF,8192,8,rgn_pin_pon4,0xCE2EC000,0x1,0,"OSD canvas handle 4 (name, chn 1)"
+0x3F5C7000,0x3F5CAFFF,16384,16,rgn_pin_pon5,0xCE2F8000,0x1,0,"OSD canvas handle 5 (logo, chn 1)"
+0x3F5CB000,0x3F5CBFFF,4096,4,ai_dma_buf0,0xCE392000,0x1,0,"AI DMA ring (umap ai cb_phy, 1280 B = 4 x 320 B used)"
+0x3F5CC000,0x3F5CCFFF,4096,4,notify_wr_mem,0xCE3AC000,0x1,0,acomm 0x1e0100 mic FIFO (3084 B)
+0x3F5CD000,0x3F5CEFFF,8192,8,ai_proc_buf0_0,0xCE3AE000,0x1,0,"AI proc block (AI_GET_PROC_PHYADDR, app maps 616 B)"
+0x3F5CF000,0x3F5CFFFF,4096,4,notify_wr_mem,0xCE3C3000,0x1,0,acomm 0x1e0400 EC FIFO (3084 B)
+0x3F5D0000,0x3F5D0FFF,4096,4,ao(0) dma,0xCE3D3000,0x1,0,"AO DMA ring (umap ao cb_phy, 1280 B used)"
+0x3F5D1000,0x3F5D1FFF,4096,4,ao(0/0) proc,0xCE3D7000,0x1,0,"AO channel proc block (AO_GET_CHN_PROC, app maps 572 B)"
+0x3F5D2000,0x3F5D3FFF,8192,8,notify_wr_mem,0xCE3E0000,0x1,0,acomm 0x1f0200 speaker FIFO (app ALLOC 7460 B)
+0x3F5D4000,0x3F5D8FFF,20480,20,img buff,0x00000000,0x0,0,YAMNet input 64x298 u8 (app ALLOC 0x4a80)
+0x3F62B000,0x3F6D5FFF,700416,684,npu_buf,0x00000000,0x0,335872,"NPU model DMA blob sec[4..7] (person/pet at 0x3F62B000, YAMNet at 0x3FA93000)"
+0x3F6D6000,0x3F7B6FFF,921600,900,svp_rgb_mem,0x00000000,0x0,0,VGS RGBX 640x360 output = NPU input (IMG_EXT_CFG)
+0x3F7B7000,0x3F9B6FFF,2097152,2048,work_buff,0x00000000,0x0,0,YAMNet NPU work memory (uncached)
+0x3FA93000,0x3FB6DFFF,897024,876,npu_buf,0x00000000,0x0,901120,"NPU model DMA blob sec[4..7] (person/pet at 0x3F62B000, YAMNet at 0x3FA93000)"

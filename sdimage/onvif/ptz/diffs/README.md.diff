@@ -1,0 +1,81 @@
+--- a/README.md
++++ b/README.md
+@@ -51,8 +51,20 @@
+ API cannot start the hotspot or a factory reset either; that needs someone at the camera.
+ 
+ - **Pan/tilt**: ONVIF ContinuousMove (10 s safety timeout), Stop, AbsoluteMove, RelativeMove, GetStatus,
+-  Home, 8 presets; range pan ±2048 / tilt ±448 steps (the vendor app calibrates against the end stops
+-  each time it starts). Wrong direction? "Invert pan/tilt" on the web page.
++  Home, 8 presets; range pan ±2048 / tilt ±448 steps. Calibrated against the end stops once per boot by
++  onvifd (the vendor app's own sequence: tilt, then pan, each into its + end stop and back to the middle,
++  about 15 s; then to the home position), and with "Calibrate Pan/Tilt" on the web page or
++  `POST /api/ptz/calibrate` (afterwards back to the view from before). Meanwhile arrow, continuous and relative
++  moves are refused; Home, presets and absolute moves wait for the end. Each run grinds the + end stops, so they
++  are bounded: by itself onvifd runs it at most twice per boot (a second time only if the first failed or
++  onvifd died during it; counted in `/tmp/cctv_ptz_cal`, so an onvifd crash loop cannot repeat it), and a
++  requested run waits 60 s after the end of the one before (429). Until an axis is calibrated (after a failed
++  or aborted run) it has no soft limits: the web page says "not calibrated", and onvifd's own moves stay within
++  ±448 (tilt) / ±1000 (pan) steps of the axis' zero (its power-on position, or the zero of an earlier
++  calibration). The vendor app no longer calibrates
++  (it did at each of its starts; `S98tuning` creates `/tmp/booted`, which it checks, but only when
++  `/usr/sbin/onvifd` is one that calibrates); camera.conf
++  `ptz_calibrate=app` gives the calibration back to it. Wrong direction? "Invert pan/tilt" on the web page.
+ - **AI detections (side channel)**: ONVIF PullPoint events — `tns1:RuleEngine/CellMotionDetector/Motion`,
+   `…/MyRuleDetector/PeopleDetect`, `…/DogCatDetect`, `…/VehicleDetect`, `tns1:AudioAnalytics/Audio/DetectedSound`
+   (10 s hold). Source: the vendor app's NPU detections (`EVENT - HumanDetection` etc. in its log).
+@@ -93,7 +105,10 @@
+ 
+ `camera.conf` keys: `name`, `tz` (e.g. `CST6CDT,M3.2.0,M11.1.0`), `tracking`, `highlight`, `pan_invert`,
+ `tilt_invert`, `led`, `net_mode` (`dhcp`|`static`) with `ip`, `mask`, `gw`, `dns`, `ntp`, `internet` (default 0),
+-`admin_user`, `admin_pass`, `home`, `preset1..8`, `ssh` (default 0). `wpa.conf` holds the Wi-Fi network as a PBKDF2
++`admin_user`, `admin_pass`, `home`, `preset1..8`, `ssh` (default 0), `ptz_calibrate` (`auto` = default: onvifd
++calibrates pan/tilt once per boot; `app`: the vendor app does, at each of its starts; `off`: nobody at boot, so
++pan/tilt have no soft limits until a run is requested - for diagnosis only; each takes effect at the next boot).
++`wpa.conf` holds the Wi-Fi network as a PBKDF2
+ PSK (never the typed password). `ssh/` holds the SSH keys (see "SSH"). Backup / restore: "Download settings backup" /
+ "Restore" on the web page (the backup contains the Wi-Fi key, the camera password and the SSH public keys: keep it
+ private; it never contains the camera's SSH host key). The backup holds what a restore accepts: each SSH key once, at
+@@ -155,7 +170,7 @@
+ 
+ | Endpoint | Purpose |
+ |---|---|
+-| `GET /api/status` | live state: pan/tilt, toggles, active events, RTSP URL, firmware, name, network mode |
++| `GET /api/status` | live state: pan/tilt, toggles, active events, RTSP URL, firmware, name, network mode, pan/tilt calibration (`calibrating`, `ptz_calibrated`, `ptz_cal`: `state` none/running/ok/failed/aborted, `msg`, `auto_runs`, `retry_in_s` while a second try waits, ...) |
+ | `GET /api/config` | all settings (never the passwords) |
+ | `GET /api/debug` | diagnostics: memory, Wi-Fi, call-home counters, routes, logs |
+ | `GET /api/wifi/scan` | nearby networks (`scanning:true` = ask again in a few seconds) |
+@@ -164,7 +179,8 @@
+ | `POST /api/config` | any of: `name`, `tz`, `tracking`, `highlight`, `pan_invert`, `tilt_invert`, `led`, `net_mode` + `ip`/`mask`/`gw`/`dns`, `ntp`, `internet`, `admin_user` + `admin_pass`, `clear_auth=1` |
+ | `POST /api/wifi` | `ssid`, `password`: tried first, kept only if the camera joins |
+ | `POST /api/time` | `epoch` (Unix seconds) |
+-| `POST /api/ptz` | `move=left|right|up|down|stop|home`, optional `speed=0..1` |
++| `POST /api/ptz` | `move=left|right|up|down|stop|home`, optional `speed=0..1` (while calibrating: the arrows get 409, `home` waits for the end) |
++| `POST /api/ptz/calibrate` | `action=start` (default) or `abort` (also cancels a waiting second try): the pan/tilt end-stop calibration, about 15 s; progress in `GET /api/status` `ptz_cal`. A start within 60 s of the end of the last run gets 429 with the time left |
+ | `POST /api/event` | `type=fall|presence`, `state=1|0`, optional `hold=<seconds>` (default 60) |
+ | `POST /api/reboot` | restart |
+ | `POST /api/import` | `data=<backup text>` (max 20 KiB): restores and restarts; never turns SSH on (`ssh=1` is kept only while SSH is on) |
+@@ -220,7 +236,8 @@
+    its modules (`cctv_crypto`, `cctv_auth`, `dhcpd_min`, `dnscap_min`, `mdns_min`, `wpactl_min`, `gpio_min`),
+    or `bindlocal.c`.
+ 2. Compile (in `sdimage\onvif`): `python -I web\embed.py` (pages → `web_assets.h`), then
+-   `python -m ziglang cc -target arm-linux-musleabihf -mcpu=cortex_a7 -Os -static -o build\onvifd onvifd.c cctv_crypto.c cctv_auth.c dhcpd_min.c dnscap_min.c mdns_min.c wpactl_min.c gpio_min.c`
++   `python -m ziglang cc -target arm-linux-musleabihf -mcpu=cortex_a7 -Os -static -Wall -Wextra -o build\onvifd onvifd.c cctv_crypto.c cctv_auth.c dhcpd_min.c dnscap_min.c mdns_min.c wpactl_min.c gpio_min.c`
++   (no warnings; in WSL `sdimage/onvif/ptz/build_onvifd.sh [out]` does the same and refuses warnings or a stale `web_assets.h`)
+    (shim: `-target arm-linux-musleabi -shared -fPIC -nostdlib -fno-unwind-tables -o build\bindlocal.so bindlocal.c`).
+    Tests: each module has `tests\<module>\run.sh`; the whole daemon: `tests\integration\run.sh` (runs the ARM
+    binary under qemu in a private network + pid namespace: API, login, setup mode with DHCP/DNS/captive portal, the
+@@ -229,8 +246,13 @@
+    every process with `/usr/sbin/dropbear` in its command line, which must never reach another test's dropbear.)
+    The web server with a client that never reads its page, one that sends its request a byte at a time and a POST
+    cut short (camera-sized 16 KiB TCP buffers): `tests\http_stall\run.sh [onvifd]`.
++   The pan/tilt calibration against a fake `motor.ko` (FUSE files with the module's protocol, timing, one stepping
++   thread and mechanical end stops): `tests\ptz\run.sh [onvifd]`; broken variants it must catch:
++   `tests\ptz\mutants.sh`; the `S98tuning` switch with the image's BusyBox: `tests\ptz\s98tuning_check.sh`;
++   the page's pan/tilt line (node, fake DOM): `node tests\ptz\web_check.js web\index.html`.
+    Only tests set `CCTV_SSH_CONFIRM_MS` (1000..120000: a shorter SSH
+-   turn-on window; no init script sets it, `audit.sh` checks);
++   turn-on window) and `CCTV_PTZ_CAL_GAP_MS` (1000..60000: a shorter pause between pan/tilt calibration runs);
++   no init script sets them, `audit.sh` checks;
+    the SSH key rules: `tests\ssh_keys\run.sh` (onvifd's key parser under ASan/UBSan, differential against
+    `ssh-keygen -lf` with a few thousand mutated key lines).
+ 3. BusyBox (only when changing it): `wsl -d Ubuntu-24.04 -- bash /mnt/c/cctv-1/sdimage/busybox/build_busybox.sh`.

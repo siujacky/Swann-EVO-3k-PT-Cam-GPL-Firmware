@@ -1,0 +1,16 @@
+offset,bytes,content,source
+0x0000,8,u64 frame counter (frames - delay),kernel
+0x0008,2,u16 zone rows (from BE+0x1858+8),kernel
+0x000a,2,u16 zone cols (from BE+0x1858+10),kernel
+0x000c,1536,"AE zones [rows<=8][12] x {u32 c0, c1, c2, c3}; row stride 0xc0; values = SRAM byte << 8: c0 = byte0, c1 = byte1, c2 = byte2, c3 = byte1 (probably R, G, B, G)","AE zone SRAM 0x30190000 / +0x300 (two banks, BE reg 0x301022e8 bit16)"
+0x060c,16,u32 x4 global averages of the zones (c0..c3),kernel sum / (rows*cols)
+0x061c,4096,u32 hist[1024]: the 256 hardware bins at hist[4*i]; hist[1023] = SRAM word 0x400,AE hist SRAM 0x30191000
+0x1620,46,"grid info copied from BE+0x1858+0x10 (u16 y_pos[rows+1], u16 x_pos[cols+1], u8 status)",kernel
+0x1650,48,group A: u64 x6 (34-bit sums) = BE regs 0x301020d8/d4 .. 0x30102100/fc; DN uses +0x1650/+0x1658/+0x1660 as R/G/B sums,"BE regs (two banks, 0x3010219c bit8)"
+0x1680,4,"group A count (22-bit, reg 0x30102104)",BE regs
+0x1688,20,"group B: u64 x2 (42-bit), u32 (30-bit), u32 count (22-bit) at 0x169c",BE regs 0x30102108..0x3010211c
+0x16a0,24,"group C: u64 x2 (42-bit), u32 (30-bit), u32 count (22-bit) at 0x16b4",BE regs 0x30102120..0x30102134
+0x16b8,8,"u16 x4 from regs 0x30104450 / 0x30104454 (lo, hi)",BE regs
+0x16c0,256,256 bytes copied from BE regs 0x30103a00 or 0x30103b00 (bank bit 1 of 0x30103900),BE regs
+0x17c0,4,u32 (24-bit) from reg 0x30103958 or 0x3010395c,BE regs
+0x17c8,0,"end (buffer size 0x17c8 = 6088, two buffers 0x17c8 apart)",

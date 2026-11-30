@@ -1,0 +1,49 @@
+id,area,spec_ref,spec_claim,run3_evidence,verdict,status
+X01,VI,BRINGUP 5.4,"dev 1 MIPI-CSI RAW10 2 lanes linear, lane map/PN swap 0, 678 Mbit/s","vi: dev 1 MIPI raw10 2 lane linear lane_inverse N; dev_en Y mipi_rate 678",CONFIRMED,VERIFIED
+X02,VI,BRINGUP 5.4,"VI_BIND_DEV_PIPE dev 1 -> pipe 1","vi BIND ATTR: dev 1 pipe_num 1 pipe_id 1",CONFIRMED,VERIFIED
+X03,VI,BRINGUP 5.4,"pipe: bypass 0, isp_bypass 0, bnr_en 1, 2304x1728, 10 bit, compress 0, fr -1/-1","vi PIPE CONFIG: bypass none, isp_bypass N, gdc_en N, nr_en Y, nr_cmp none, 2304x1728 raw 10 bit, cmp none, -1/-1; VC 0; no crop; dump/low-delay off",CONFIRMED (+gdc_en N new),VERIFIED
+X04,VI,BRINGUP 5.4 / NPU_AUDIO 1.7,"VI chn pix_fmt 2 = NV21 (INFERRED, third-party header); enum conflict noted","vi PHY CHN: pix_fmt sp422, video_fmt LINEAR, SDR8; vpss PIPE: YUV-SP422",CORRECTED: pix_fmt 2 = YUV semi-planar 4:2:2,VERIFIED
+X05,SYS/VI,BRINGUP 0/5.1,"SYS_INIT pipe 1 = {1,1,0} (field names INFERRED)","vi VI-GDC-VPSS MODE: pipe 1 VICAP-VIPROC online, VIPROC-VPSS online",CONFIRMED (fields 0/1 = online flags),VERIFIED
+X06,sensor,BRINGUP 3/5.5,"20 fps via VTS 0x08ca = 2250","isp: vmax 2250, fps 20.00, real_fps 20.00, sensor max_fps 25.00, input clock 24 MHz, 10 bit; all VI/VPSS/VENC rates 20 in A..C",CONFIRMED,VERIFIED
+X07,sensor,BRINGUP 5.5,"exposure seed 0x08c5 = 2245 lines = VTS-5 (INFERRED)","isp AE: max int_time 49911 / 49888 us = 2245 lines x 22.22 us (line time 1/(20*2250) s)",CONFIRMED,DERIVED
+X08,VPSS,BRINGUP 5.7,"CREATE_PIPE 2304x1728 pix_fmt 2 nr_en 1 fr -1/-1","vpss PIPE(1): 2304x1728 YUV-SP422 SDR -1/-1 stitch N sync N nr_en Y ref_cmp N; crop N",CONFIRMED (pix_fmt 2 = SP422),VERIFIED
+X09,VPSS,BRINGUP 5.7,"ochn 0/1/2 2560x1920 / 960x720 / 640x360, pix_fmt 0, depth 1, no mirror/flip","vpss PHY OCHN: USER mode, those sizes, YUV-SP420, -1/-1, depth 1, mirror N flip N, scale NORMAL; no EXT ochn, no pre/post crop, no low-delay, no wrap",CONFIRMED,VERIFIED
+X10,VPSS,BRINGUP 5.7,"no crop/aspect call; chn 2 squeezes 4:3 into 16:9","no crop on the page; AE-zone stats vs AI image Spearman 0.997 full-FOV vs 0.955-0.958 centre 16:9 crop (A, C)",CONFIRMED,VERIFIED
+X11,VPSS,NPU_AUDIO 1.7,"pix_fmt 0 = NV12 by both third-party enums; chroma order not checkable","frames A and C: NV12 (U first) fits 0.66/0.355 mean abs vs >= 2.2 for NV21/BGRX; skin Cb 113-119 / Cr 149",CONFIRMED,VERIFIED
+X12,VENC,BRINGUP 5.8,"chn 0/1 H.264 High, buf 0x384000 / 0x7e900; chn 2 MJPEG 960x720 buf 0xa8c00","h264e: hp, buf_size 3686400 / 518400, by_frame Y, max_str_cnt 200; jpege: is_mjpeg Y 960x720 buf 691200",CONFIRMED,VERIFIED
+X13,RC,BRINGUP 5.8,"VBR, GOP 20, stat time 2, 20/20 fps, IP QP delta 2, normal P","rc: vbr gop 20 stat_tm 2 vi_fr 20 trg_fr 20; normal_p ip_qp_delta 2",CONFIRMED,VERIFIED
+X14,RC,BRINGUP 5.8 (v0.7),"max bit rate chn 0 4096, chn 1 1536","rc br 3072 / 1536; log 'set ch[0] bitrate to 3072'",CORRECTED for v0.8 (owner HD cap 3072),VERIFIED
+X15,RC,BRINGUP 5.8 (v0.7),"final QPs max 40 / min 22 / max I 36 / min I 20","rc: min_qp 26 max_qp 40 min_i_qp 26 max_i_qp 40; log vidQpSetting 40/40/26/26",CORRECTED for v0.8 (QP floors 26 and max I QP 40),VERIFIED
+X16,RC,BRINGUP 5.8,"change_pos 90, max/min I prop 100/1, re-encode 0, QP map 0","rc run vbr comm: chg_ps 90 min_i_prop 1 max_i_prop 100 max_re_enc_times 0; qp_map_en N",CONFIRMED,VERIFIED
+X17,RC,BRINGUP 5.8,"+192/+196/+200 = 8 / 1 / -1 (?, row QP delta?, first-frame start QP; INFERRED)","rc run comm: direction_thrd 8, row_qp_delta 1, first_frm_start_qp -1",CONFIRMED values; +192 named direction_thrd,INFERRED (name by unique value)
+X18,RC,BRINGUP 5.8,"chn 2 rc mode 8, words 20,20,30,0 (meaning INFERRED)","rc chn 2: JPEG fixqp, gop 0, stat_tm 1, vi/trg fr 20/20, fix qp 0, qp 10..51; jpege qfactor 0, never started",CORRECTED: mode 8 = MJPEG fixqp,VERIFIED
+X19,VENC,BRINGUP 5.8,"rings 0x3e496000 / 0x3f0b0000 / 0x3f2d5000","media-mem h264e0_Str0 3608 KB, h264e1_Str0 516 KB, jpege2_str 684 KB at those addresses; kernel VAs 0xce400000 / 0xce800000 / 0xcea00000",CONFIRMED,VERIFIED
+X20,SYS,BRINGUP 0/5.1,"only kernel bind VPSS(1,0)->VENC 0; VENC 1 fed by SEND_FRAME","sys BIND table: one row vpss 1 0 -> venc 0 0, reset_cnt 0",CONFIRMED,VERIFIED
+X21,VB,BRINGUP 5.2,"pools 7372800x3, 1036800x5, 345600x5; kernel overwrites max_pool_cnt 20 with 512","vb: max_pool_cnt 512; pools 0/1/2 at 0x3c303000 / 0x3d81c000 / 0x3dd0f000 with those sizes/counts",CONFIRMED,VERIFIED
+X22,VB,BRINGUP 5.2,"pool 0 for chn 0 (bound, never acquired; INFERRED)","vb pool 0 blocks held by VPSS+VENC; venc chn 0 pic_addr cycles 0x3c303000/0x3ca0b000/0x3d113000 (pool 0); chn 1 pic_addr in pool 1; pool 2 block held by USER (AI thread)",CONFIRMED,VERIFIED
+X23,VB,new,-,"6 private H264E pools (owner -2): 512 B @0x3e90e000, 512 B @0x3e90f000, 7941120 B @0x3e910000, 256 B @0x3f1c2000, 256 B @0x3f1c3000, 1116928 B @0x3f1c4000; 9 pools / 19 blocks",NEW,VERIFIED
+X24,VB,BRINGUP 5.7,"frame +112/+120 = private phys 0x3dd0e000 / +0x58","media-mem VbPool_supC 4 KB right after each common pool (0x3D81B000, 0x3DD0E000, 0x3DEB5000); +112 = supC + 0x100 x block index (pool 1 block 0, pool 2 block 3 = 0x3deb5300)",NEW (meaning of +112/+120),DERIVED
+X25,MMZ,BRINGUP 5.3,"0x3decc000 / 0x3decd000 named isp_be_stat (INFERRED)","media-mem: 0x3DECC000 isp_fe_stat (4 KB), 0x3DECD000 isp_be_stat (12 KB)",CORRECTED,VERIFIED
+X26,MMZ,BRINGUP 5.3 / NPU_AUDIO 1.2,"all MMZ physical addresses (run1 = run2)","media-mem in v0.8 run3: every address identical; full map of 56 MMBs, 5888 KB free in 3 holes",CONFIRMED + NEW full map,VERIFIED
+X27,MMZ,BRINGUP 5.3,"LOGMPP_GET_BUF_INFO -> 0x3c301000 0x1000, app REMAPs it","media-mem name usr_level; logmpp page: 64 KB log buffer empty, all levels 3",NEW (name),VERIFIED
+X28,RGN,BRINGUP 5.9 / NPU_AUDIO 3.1,"format 0xc0: ARGB1555 or 4444 UNKNOWN","rgn: pixfmt ARGB1555 for all 6 handles",CORRECTED (resolved),VERIFIED
+X29,RGN,NPU_AUDIO 3.1,"handles 0-5 sizes, positions, canvases, alpha 0xaaaa/0xaa00, single buffer","rgn: same; alpha1 170 alpha0 170 (text) / 0 (logos); canvas_num 1; layer 0; no invert; type overlayex",CONFIRMED,VERIFIED
+X30,VGS,new,-,"vgs: per frame two VPSS jobs of 3 OSD tasks (132224 px = 1024x74+352x74+304x100 for chn 0, hw ~3.3 ms; 17664 px = 336x24+112x24+144x48 for chn 1, hw ~1.4 ms) plus the app's USER job (1 task, 230400 px, hw ~4.42 ms, 'online' 1)",NEW: VGS also blends the OSD,VERIFIED
+X31,VGS,NPU_AUDIO 1.4,"VGS wait median 4.8-5.2 ms","vgs USER job total_time 4.49-5.25 ms, hw_time 4.42-4.54 ms",CONFIRMED,VERIFIED
+X32,AI,NPU_AUDIO 2.1,"AI 8 kHz mono 16 bit, frame depth 16, 160 samples","ai: ADC0 8 kHz 1 ch 16 bit frame_num 16 samples_frm 160 queue; input single-ended",CONFIRMED,VERIFIED
+X33,AO,NPU_AUDIO 2.1,"AO 8 kHz, frame depth 10","ao: DAC0 8000 1 ch 16 bit frame_num 10 samples 160 queue",CONFIRMED,VERIFIED
+X34,AI,NPU_AUDIO 2.2,"ADC gain value behind pointer not captured (log 'Set mic volume: 15')","aio adc: boost gain 15 dB, digital gain 0 dB, mute 0",NEW (value 15 dB),VERIFIED (state); INFERRED (that the param value is 15)
+X35,AO,NPU_AUDIO 2.2,"DAC gain value not captured (log 'Set speaker volume: -1')","aio dac: gain -1 dB, mute 0, volume -1; ao vol_db -1",NEW (value -1 dB),VERIFIED (state)
+X36,acomm,NPU_AUDIO 2.3,"rings 0x1e0100 (MMZ 3084), 0x1e0200 (user 3084), 0x1e0400 (MMZ 3084), 0x1f0200 (MMZ 7460)","acomm: same ids, types ipc/native/ipc/ipc, sizes, binder yes",CONFIRMED,VERIFIED
+X37,AI,NPU_AUDIO 2.4,"echo cancelling is the app's (WebRTC, user space)","ai chn0 VQE v1.1.2: hpf y (80 Hz), agc y, aec y, anr y, vad/wns/eq/dereverb n; ec_source AO0; enable_ec/enable_org n; aec_fail 1",CORRECTED: the kernel VQE (enabled by 'Z' 0x0b) runs HPF+AGC+AEC+ANR,VERIFIED
+X38,audio,NPU_AUDIO 2.1,"aenc/adec never used","aenc/adec pages: no channels",CONFIRMED,VERIFIED
+X39,audio,new,-,"ai_dma_buf0 0x3F5CB000 and 'ao(0) dma' 0x3F5D0000 (1280 B DMA rings); AO fifout 3200 B, fifout_rok 0 = nothing played in run3",NEW,VERIFIED
+X40,NPU,NPU_AUDIO 1.1,"6 outputs ('num=6')","xmcl: Outputnum 6",CONFIRMED,VERIFIED
+X41,NPU,NPU_AUDIO 1.7 / C.2,"RGBX input 921600 B by phys; byte order not exercised","xmcl: uint8 0x3f6d6000 921600 is_ext_input True 640x360x3 RGBX8888; data: R,G,B,X with X=0",CONFIRMED + order VERIFIED,VERIFIED
+X42,NPU,NPU_AUDIO 1.2,"work buffer 32 x 65536","xmcl patch_size 65536 patch_count 32; model uses only 0x14E000 (segs 0-20); segs 21-31 hold the DRAM power-up pattern 0x55",CONFIRMED + NEW usage,VERIFIED
+X43,NPU,NPU_AUDIO 1.9,"outputs not captured; snapshot after the 5th WAIT_IRQ","random-time dump: only the stride-8 box tensor intact; class tensors overwritten",OPEN (partly answered),VERIFIED
+X44,NPU,new,-,"grids 80x44 / 40x22 / 20x11 (network input 640x352 + zero pad), outputs at work + seg*64K, HWC with channel stride 4 for c=2..4",NEW,VERIFIED (layout) / DERIVED (table)
+X45,NPU,new,-,"svp page: AlgType People, DetThr/IotThr/ClsThr 0.00, MaxNum 0, CostTime 47-52 ms, FrameRate 20-21; tracker ToMThr 0.50 ToSThr 0.90 ToSAge 10",NEW (no thresholds published),VERIFIED
+X46,H264E,new,-,"CABAC I/P, transform 4x4 only, no q-matrix, POC type 2, deblock idc 0 alpha 0 beta 0, no slice split, no intra refresh; h264e_vb_source 1, power_save_en 1",NEW,VERIFIED
+X47,VO/cipher,new,-,"vo_dev0/1 not configured; cipher chn 0 closed",NEW,VERIFIED
+X48,day/night,BRINGUP 8,"a switch changes only motor 6 1/6 0, PQBin fopen, one SYS read, the 10 Hz stat reads","status pages: every configuration line outside the ISP identical in A1..C2; only counters/pointers/run info differ",CONFIRMED,VERIFIED

@@ -1,0 +1,72 @@
+#!/bin/sh
+# cctv-sd: supervise cctv-mediad (on-camera live MSE video, PCMU audio & 2-way talk WebSocket daemon).
+# Runs separately from onvifd so slow browsers or Wi-Fi drops never stall onvifd or the watchdog, and
+# unprivileged (-u 65534 = nobody): it is the one daemon that web pages can reach.
+# Stays stopped while the open setup hotspot is up (/tmp/net_mode = setup, or no wpa.conf yet) and while
+# camera.conf says mediad=0 (web page: Settings > Camera, POST /api/config mediad=0; the daemon itself ends
+# within a second of that). "stop" ends the two loops below as well: it stays stopped until "start".
+BIN=/usr/sbin/cctv-mediad
+CONF=/mnt/persist/cctv/camera.conf
+WPA=/mnt/persist/cctv/wpa.conf
+OFFF=/run/cctv-mediad.off
+SUPF=/var/run/cctv-mediad.sup
+LOGD=/var/log/mediad
+
+in_setup() { [ ! -s "$WPA" ] || [ "$(cat /tmp/net_mode 2>/dev/null)" = setup ]; }
+disabled() { [ -e "$OFFF" ] || [ "$({ sed -n 's/^mediad=//p' "$CONF"; } 2>/dev/null | sed -n '$p')" = 0 ]; }
+
+# the pids in $SUPF that are still our loops (a pid may belong to another process by now)
+loops() {
+  for p in $(cat "$SUPF" 2>/dev/null); do
+    tr '\0' '\n' < "/proc/$p/cmdline" 2>/dev/null | grep -q 'S99mediad' && echo "$p"
+  done
+}
+
+stop_daemon() { killall cctv-mediad 2>/dev/null; }      # (by name: no pid file that could be stale)
+
+supervise() {                                            # the daemon, again and again
+  while true; do
+    while in_setup || disabled; do sleep 3; done
+    ( echo 800 > /proc/self/oom_score_adj 2>/dev/null || true
+      exec nice -n 5 "$BIN" -p 8081 -r 127.0.0.1:554 -u 65534 ) 2>&1 | svlogd -tt "$LOGD"
+    sleep 2
+  done
+}
+
+watch_setup() {                                          # the setup hotspot opens while it runs: stop it
+  while true; do
+    sleep 5
+    if in_setup || disabled; then stop_daemon; fi
+  done
+}
+
+case "$1" in
+  start)
+    if [ -n "$(loops)" ]; then
+      echo "[sd] cctv-mediad supervisor already running"
+      exit 0
+    fi
+    mkdir -p "$LOGD" /var/run
+    printf 's32768\nn1\n' > "$LOGD/config"
+    watch_setup &
+    echo $! > "$SUPF"
+    supervise &
+    echo $! >> "$SUPF"
+    echo "[sd] cctv-mediad started (ws :8081, log: $LOGD/current)"
+    ;;
+  stop)
+    for p in $(loops); do kill "$p" 2>/dev/null; done     # first: nothing may start it again
+    rm -f "$SUPF"
+    stop_daemon
+    echo "[sd] cctv-mediad stopped"
+    ;;
+  status)
+    if pidof cctv-mediad >/dev/null 2>&1; then
+      echo "cctv-mediad: running (pid $(pidof cctv-mediad))"
+    else
+      echo "cctv-mediad: stopped$([ -n "$(loops)" ] || echo ', not supervised')"
+      exit 1
+    fi
+    ;;
+esac
+exit 0

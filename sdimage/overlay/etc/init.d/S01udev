@@ -1,0 +1,26 @@
+#!/bin/sh
+# cctv-sd: /dev/pts, runtime folders and the hotplug helper (replaces the stock S01udev with the
+# same actions in the same order). Its udevd branch is gone: there is no udevd in this image, so
+# BusyBox mdev is the hotplug helper. /etc/mdev.conf is empty: no rules, so the stock SD-card
+# handler (which re-partitions and formats cards) can never run. S08mdev re-checks devpts.
+
+case "$1" in
+  start)
+    mkdir -p /dev/pts
+    mount -t devpts devpts /dev/pts || echo "[sd] devpts mount FAILED"
+
+    mkdir -p /dev/snd
+    mkdir -p /mnt/config
+    mkdir -p /var/lock
+    mkdir -p /var/log
+    mkdir -p /var/run
+
+    if [ -f /sbin/mdev ]; then
+      echo /sbin/mdev > /proc/sys/kernel/hotplug
+      mdev -s
+    else
+      echo "[sd] no /sbin/mdev: no hotplug helper"
+    fi
+    ;;
+esac
+exit 0

@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Kernel configuration for building motor.ko / gpio_driver.ko for the camera's stock kernel
+# (Linux 5.10.130 "lotus/ratelvxx", vermagic "5.10.130 preempt mod_unload ARMv7 thumb2 p2v8").
+# Applied on top of `make ARCH=arm allnoconfig` (KCONFIG_ALLCONFIG); build_kmod.sh then checks
+# every line marked ABI below against the generated .config, and checks the resulting
+# struct module layout (size 0x1C0, init at 0xD0, exit at 0x194) against the stock modules.
+# Evidence for each ABI value: INTEGRATION.md "Vendor kernel ABI".
+#
+# The same tree also boots under qemu (-M virt): the "test platform" part adds a virt machine,
+# a serial console, an initramfs and gpio-mockup. None of those options changes a structure
+# that the modules (ours or stock) access; build_kmod.sh verifies the layout of this tree.
+
+# ---------------------------------------------------------------- ABI (checked)
+CONFIG_ARCH_MULTIPLATFORM=y
+CONFIG_ARCH_MULTI_V7=y
+CONFIG_MMU=y
+# CONFIG_SMP is not set
+# CONFIG_ARM_LPAE is not set
+# CONFIG_CPU_SW_DOMAIN_PAN is not set
+CONFIG_THUMB2_KERNEL=y
+CONFIG_ARM_PATCH_PHYS_VIRT=y
+CONFIG_AEABI=y
+# CONFIG_OABI_COMPAT is not set
+CONFIG_VMSPLIT_3G=y
+CONFIG_PREEMPT=y
+CONFIG_HZ_500=y
+CONFIG_MODULES=y
+CONFIG_MODULE_UNLOAD=y
+# CONFIG_MODULE_FORCE_LOAD is not set
+# CONFIG_MODVERSIONS is not set
+# CONFIG_MODULE_SIG is not set
+# CONFIG_UNUSED_SYMBOLS is not set
+# CONFIG_TRIM_UNUSED_KSYMS is not set
+CONFIG_UNWINDER_ARM=y
+CONFIG_ARM_MODULE_PLTS=y
+CONFIG_KALLSYMS=y
+# CONFIG_KALLSYMS_ALL is not set
+CONFIG_BUG=y
+CONFIG_GENERIC_BUG=y
+CONFIG_KPROBES=y
+# CONFIG_JUMP_LABEL is not set
+# CONFIG_FTRACE is not set
+# CONFIG_PERF_EVENTS is not set
+# CONFIG_PROFILING is not set
+CONFIG_BLOCK=y
+CONFIG_SYSFS=y
+CONFIG_TMPFS=y
+CONFIG_TMPFS_POSIX_ACL=y
+# CONFIG_SECURITY is not set
+CONFIG_DEBUG_KERNEL=y
+CONFIG_DEBUG_ATOMIC_SLEEP=y
+# CONFIG_DEBUG_SPINLOCK is not set
+# CONFIG_DEBUG_MUTEXES is not set
+# CONFIG_DEBUG_LOCK_ALLOC is not set
+# CONFIG_PROVE_LOCKING is not set
+# CONFIG_DEBUG_KOBJECT_RELEASE is not set
+# CONFIG_STACKPROTECTOR is not set
+# CONFIG_HARDENED_USERCOPY is not set
+# CONFIG_UACCESS_WITH_MEMCPY is not set
+# CONFIG_FUNCTION_ERROR_INJECTION is not set
+CONFIG_GPIOLIB=y
+CONFIG_GPIO_SYSFS=y
+CONFIG_DEBUG_FS=y
+CONFIG_HIGH_RES_TIMERS=y
+CONFIG_NO_HZ_IDLE=y
+CONFIG_VFP=y
+CONFIG_VFPv3=y
+CONFIG_NEON=y
+CONFIG_LOCALVERSION=""
+CONFIG_CC_OPTIMIZE_FOR_SIZE=y
+# CONFIG_LOCALVERSION_AUTO is not set
+
+# ---------------------------------------------------------------- test platform (qemu -M virt)
+CONFIG_ARCH_VIRT=y
+CONFIG_ARM_THUMB=y
+CONFIG_ARM_PSCI=y
+CONFIG_SERIAL_AMBA_PL011=y
+CONFIG_SERIAL_AMBA_PL011_CONSOLE=y
+CONFIG_TTY=y
+CONFIG_PRINTK=y
+CONFIG_BLK_DEV_INITRD=y
+CONFIG_RD_GZIP=y
+CONFIG_DEVTMPFS=y
+CONFIG_DEVTMPFS_MOUNT=y
+CONFIG_PROC_FS=y
+CONFIG_BINFMT_ELF=y
+CONFIG_BINFMT_SCRIPT=y
+CONFIG_MULTIUSER=y
+CONFIG_FUTEX=y
+CONFIG_POSIX_TIMERS=y
+CONFIG_SHMEM=y
+CONFIG_GPIO_MOCKUP=y
+CONFIG_PANIC_TIMEOUT=-1
+# system calls as on the camera kernel (its kallsyms: 32-bit time calls, epoll, signalfd and
+# inotify present; eventfd, timerfd and io_uring are sys_ni_syscall)
+CONFIG_COMPAT_32BIT_TIME=y
+CONFIG_EPOLL=y
+CONFIG_SIGNALFD=y
+CONFIG_INOTIFY_USER=y
+# CONFIG_EVENTFD is not set
+# CONFIG_TIMERFD is not set
+# CONFIG_IO_URING is not set

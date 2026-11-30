@@ -1,0 +1,9 @@
+wireless-regdb 2023.09.01 (https://cdn.kernel.org/pub/software/network/wireless-regdb/wireless-regdb-2023.09.01.tar.xz)
+tarball sha256 26d4c2a727cc59239b84735aad856b7c7d0b04e30aa5c235c4f7f47f5f053491, GPG signature by subkey 909EDFAB280BE7113CB81DCF530399AEE5F431C9 of 2ABCA7498D83E1D32D51D3B5AB4800A62DB9F73A (Seth Forshee)
+regulatory.db: 4896 bytes, signed (regulatory.db.p7s, PKCS#7, sha256 + RSA)
+  by X.509 'sforshee' serial B28DDF47AEF9CEA7, the one regulatory key built into the camera's kernel
+licence: ISC (LICENSE.wireless-regdb)
+files built into the rootfs (/lib/firmware):
+  0a4abd7ae20d07bb70642937ccb2293a72a6504730eea45a698882599f586368  regulatory.db
+  bcd81aed039ea6b9b6f3726fbf26911a0caf4a5d894210e0fa2effb384d6b326  regulatory.db.p7s
+  678b0df753c86198fc496d1f1033429bbd57f101472132ee7eaaf9f5e0a7fae1  LICENSE.wireless-regdb

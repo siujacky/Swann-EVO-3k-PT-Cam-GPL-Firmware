@@ -1,0 +1,43 @@
+#!/bin/sh
+# cctv-sd: AP/setup-mode Wi-Fi QR lens scanner (reads standard WIFI:T:WPA;S:...;P:...;; QR codes).
+# Runs ONLY when no Wi-Fi is configured (/mnt/persist/cctv/wpa.conf missing, e.g. fresh flash or factory reset).
+# On normal boots (wpa.conf exists), does nothing and exits immediately without touching /dev/vi.
+BIN=/usr/libexec/cctv/vf-qrsetup
+WPA=/mnt/persist/cctv/wpa.conf
+REGS=/usr/share/vf/mis4001_2304x1728_20fps.regs
+PIDF=/var/run/vf-qrsetup.pid
+LOGD=/var/log/qrsetup
+
+case "$1" in
+  start)
+    if [ -s "$WPA" ]; then
+      exit 0
+    fi
+    if [ ! -x "$BIN" ]; then
+      exit 0
+    fi
+    if pidof vf-qrsetup >/dev/null 2>&1; then
+      exit 0
+    fi
+    mkdir -p "$LOGD" /var/run
+    printf 's16384\nn1\n' > "$LOGD/config"
+    (
+      "$BIN" --daemon --regs "$REGS" 2>&1 | svlogd -tt "$LOGD"
+    ) </dev/null >/dev/null 2>&1 &
+    echo $! > "$PIDF"
+    echo "[sd] qrsetup: AP-mode lens QR scanner enabled (hold WIFI:T:WPA;S:...;P:...;; QR to lens)"
+    ;;
+  stop)
+    killall vf-qrsetup 2>/dev/null || true
+    rm -f "$PIDF"
+    ;;
+  status)
+    if pidof vf-qrsetup >/dev/null 2>&1; then
+      echo "vf-qrsetup: running (pid $(pidof vf-qrsetup))"
+    else
+      echo "vf-qrsetup: stopped"
+      exit 1
+    fi
+    ;;
+esac
+exit 0

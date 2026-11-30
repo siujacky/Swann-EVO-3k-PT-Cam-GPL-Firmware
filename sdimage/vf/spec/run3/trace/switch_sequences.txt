@@ -1,0 +1,232 @@
+==============================================================================================================
+switch 0: start-up DAY (auto, DN init callback)   motor '6 0' at 35.9199 s
+  app log (trace s, offset to the motor write):
+      35.9195    -0.4 ms  2026-11-29 08:14:44] [INFO] EVENT - IrLedOp
+      35.9195    -0.4 ms  2026-11-29 08:14:44] [INFO] Set to DAY mode
+      35.9352   +15.3 ms  2026-11-29 08:14:44] [NOTICE] Load 60 HZ IQ
+      35.9353   +15.4 ms  2026-11-29 08:14:44] [WARNING] Import PQ Bin file: /mnt/data/PQBin_day_mis4001_60HZ.bin
+      35.9353   +15.4 ms  2026-11-29 08:14:44] [PRINT] isp[0].length=111304
+      35.9353   +15.4 ms  2026-11-29 08:14:44] [PRINT] isp[1].length=1120
+      35.9353   +15.4 ms  2026-11-29 08:14:44] [PRINT] isp[2].length=7280
+      35.9353   +15.4 ms  2026-11-29 08:14:44] [PRINT] isp[3].length=0
+      35.9353   +15.4 ms  2026-11-29 08:14:44] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import isp success.
+      35.9353   +15.4 ms  2026-11-29 08:14:44] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import awb success.
+      35.9353   +15.4 ms  2026-11-29 08:14:44] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import ae success.
+      35.9353   +15.4 ms  2026-11-29 08:14:44] [PRINT] Import ISP total len: 119852
+  trace, main thread 35.620 .. 36.520 s:
+      35.8935   -26.4 ms  RW    /dev/stepper0 read 706f733a20302c207374617475733a2069646c652c206c696d6974733a205b2d3434382c203434385d0a -> 42  [dur 13.61 ms]
+      35.9072   -12.7 ms  RW    /dev/stepper0 read 706f733a20302c207374617475733a2069646c652c206c696d6974733a205b2d3434382c203434385d0a -> 42  [dur 12.41 ms]
+      35.9199    +0.0 ms  RW    /dev/stepper0 write 362030 -> 3  [dur 13.71 ms]
+      35.9338   +13.9 ms  OPEN  fopen(/mnt/data/PQBin_day_mis4001_60HZ.bin) -> fd 49
+      35.9346   +14.7 ms  IOCTL /dev/sys _IOR('Y',0x0e,4) 0x8004590e in=ffffffff out=01000000 -> 0  [dur 0.05 ms]
+      35.9361   +16.2 ms  IOCTL /dev/isp XM_IOCTL_ISP_GET_STAT_BUFF 0x80204d09 in=0000000000000000000000000000000000000000000000000000000000000000 out=00000000c817000000d0ec3d0000000  [dur 0.05 ms]
+      35.9362   +16.3 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_REMAP_CACHED 0xc0506d15 in=00c0ec3d0000000008000000000000000000000003010000000000000000000000000000000000000000000000  [dur 0.01 ms]
+      35.9363   +16.4 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_REMAP_CACHED 0xc0506d15 in=00d0ec3d00000000c8170000000000000000000003010000000000000000000000000000000000000000000000  [dur 0.01 ms]
+      35.9363   +16.4 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_UNMAP 0xc0506d16 in=000000000000000000000000000000000020ceb600000000000000000000000000000000000000000000000000000000   [dur 0.01 ms]
+      35.9364   +16.5 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_UNMAP 0xc0506d16 in=000000000000000000000000000000000050ceb600000000000000000000000000000000000000000000000000000000   [dur 0.00 ms]
+      35.9364   +16.5 ms  IOCTL /dev/isp XM_IOCTL_ISP_PUT_STAT_BUFF 0x40204d0a in=00000000c817000000d0ec3d00000000000000000800000000c0ec3d00000000 -> 0  [dur 0.03 ms]
+      35.9942   +74.3 ms  IOCTL /dev/isp XM_IOCTL_ISP_GET_STAT_BUFF 0x80204d09 in=0000000000000000000000000000000000000000000000000000000000000000 out=01000000c8170000c8e7ec3d0000000  [dur 0.05 ms]
+      35.9943   +74.4 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_REMAP_CACHED 0xc0506d15 in=00c0ec3d0000000008000000000000000000000003010000000000000000000000000000000000000000000000  [dur 0.01 ms]
+      35.9944   +74.5 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_REMAP_CACHED 0xc0506d15 in=c8e7ec3d00000000c8170000000000000000000003010000000000000000000000000000000000000000000000  [dur 0.01 ms]
+      35.9944   +74.5 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_UNMAP 0xc0506d16 in=00000000000000000000000000000000c837ceb600000000000000000000000000000000000000000000000000000000   [dur 0.01 ms]
+      35.9945   +74.6 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_UNMAP 0xc0506d16 in=000000000000000000000000000000000050ceb600000000000000000000000000000000000000000000000000000000   [dur 0.00 ms]
+      35.9945   +74.6 ms  IOCTL /dev/isp XM_IOCTL_ISP_PUT_STAT_BUFF 0x40204d0a in=01000000c8170000c8e7ec3d00000000000000000800000000c0ec3d00000000 -> 0  [dur 0.03 ms]
+      36.0939  +174.0 ms  IOCTL /dev/isp XM_IOCTL_ISP_GET_STAT_BUFF 0x80204d09 in=0000000000000000000000000000000000000000000000000000000000000000 out=01000000c8170000c8e7ec3d0000000  [dur 0.05 ms]
+      36.0941  +174.2 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_REMAP_CACHED 0xc0506d15 in=00c0ec3d0000000008000000000000000000000003010000000000000000000000000000000000000000000000  [dur 0.01 ms]
+      36.0941  +174.2 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_REMAP_CACHED 0xc0506d15 in=c8e7ec3d00000000c8170000000000000000000003010000000000000000000000000000000000000000000000  [dur 0.01 ms]
+      36.0942  +174.3 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_UNMAP 0xc0506d16 in=00000000000000000000000000000000c837ceb600000000000000000000000000000000000000000000000000000000   [dur 0.01 ms]
+      36.0942  +174.3 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_UNMAP 0xc0506d16 in=000000000000000000000000000000000050ceb600000000000000000000000000000000000000000000000000000000   [dur 0.00 ms]
+      36.0942  +174.3 ms  IOCTL /dev/isp XM_IOCTL_ISP_PUT_STAT_BUFF 0x40204d0a in=01000000c8170000c8e7ec3d00000000000000000800000000c0ec3d00000000 -> 0  [dur 0.03 ms]
+      36.1937  +273.8 ms  IOCTL /dev/isp XM_IOCTL_ISP_GET_STAT_BUFF 0x80204d09 in=0000000000000000000000000000000000000000000000000000000000000000 out=01000000c8170000c8e7ec3d0000000  [dur 0.05 ms]
+      36.1938  +273.9 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_REMAP_CACHED 0xc0506d15 in=00c0ec3d0000000008000000000000000000000003010000000000000000000000000000000000000000000000  [dur 0.02 ms]
+      36.1939  +274.0 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_REMAP_CACHED 0xc0506d15 in=c8e7ec3d00000000c8170000000000000000000003010000000000000000000000000000000000000000000000  [dur 0.01 ms]
+      36.1939  +274.0 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_UNMAP 0xc0506d16 in=00000000000000000000000000000000c837ceb600000000000000000000000000000000000000000000000000000000   [dur 0.01 ms]
+      36.1940  +274.1 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_UNMAP 0xc0506d16 in=000000000000000000000000000000000050ceb600000000000000000000000000000000000000000000000000000000   [dur 0.01 ms]
+      36.1940  +274.1 ms  IOCTL /dev/isp XM_IOCTL_ISP_PUT_STAT_BUFF 0x40204d0a in=01000000c8170000c8e7ec3d00000000000000000800000000c0ec3d00000000 -> 0  [dur 0.03 ms]
+      36.2945  +374.6 ms  IOCTL /dev/isp XM_IOCTL_ISP_GET_STAT_BUFF 0x80204d09 in=0000000000000000000000000000000000000000000000000000000000000000 out=01000000c8170000c8e7ec3d0000000  [dur 0.08 ms]
+      36.2947  +374.8 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_REMAP_CACHED 0xc0506d15 in=00c0ec3d0000000008000000000000000000000003010000000000000000000000000000000000000000000000  [dur 0.02 ms]
+      36.2948  +374.9 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_REMAP_CACHED 0xc0506d15 in=c8e7ec3d00000000c8170000000000000000000003010000000000000000000000000000000000000000000000  [dur 0.01 ms]
+      36.2948  +374.9 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_UNMAP 0xc0506d16 in=00000000000000000000000000000000c837ceb600000000000000000000000000000000000000000000000000000000   [dur 0.01 ms]
+      36.2949  +375.0 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_UNMAP 0xc0506d16 in=000000000000000000000000000000000050ceb600000000000000000000000000000000000000000000000000000000   [dur 0.01 ms]
+      36.2949  +375.1 ms  IOCTL /dev/isp XM_IOCTL_ISP_PUT_STAT_BUFF 0x40204d0a in=01000000c8170000c8e7ec3d00000000000000000800000000c0ec3d00000000 -> 0  [dur 0.03 ms]
+      36.3951  +475.2 ms  IOCTL /dev/isp XM_IOCTL_ISP_GET_STAT_BUFF 0x80204d09 in=0000000000000000000000000000000000000000000000000000000000000000 out=01000000c8170000c8e7ec3d0000000  [dur 0.07 ms]
+      36.3953  +475.4 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_REMAP_CACHED 0xc0506d15 in=00c0ec3d0000000008000000000000000000000003010000000000000000000000000000000000000000000000  [dur 0.01 ms]
+      36.3953  +475.4 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_REMAP_CACHED 0xc0506d15 in=c8e7ec3d00000000c8170000000000000000000003010000000000000000000000000000000000000000000000  [dur 0.01 ms]
+      36.3954  +475.5 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_UNMAP 0xc0506d16 in=00000000000000000000000000000000c837ceb600000000000000000000000000000000000000000000000000000000   [dur 0.01 ms]
+      36.3954  +475.5 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_UNMAP 0xc0506d16 in=000000000000000000000000000000000050ceb600000000000000000000000000000000000000000000000000000000   [dur 0.01 ms]
+      36.3954  +475.5 ms  IOCTL /dev/isp XM_IOCTL_ISP_PUT_STAT_BUFF 0x40204d0a in=01000000c8170000c8e7ec3d00000000000000000800000000c0ec3d00000000 -> 0  [dur 0.03 ms]
+      36.4939  +574.0 ms  IOCTL /dev/isp XM_IOCTL_ISP_GET_STAT_BUFF 0x80204d09 in=0000000000000000000000000000000000000000000000000000000000000000 out=01000000c8170000c8e7ec3d0000000  [dur 0.06 ms]
+      36.4941  +574.2 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_REMAP_CACHED 0xc0506d15 in=00c0ec3d0000000008000000000000000000000003010000000000000000000000000000000000000000000000  [dur 0.01 ms]
+      36.4941  +574.2 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_REMAP_CACHED 0xc0506d15 in=c8e7ec3d00000000c8170000000000000000000003010000000000000000000000000000000000000000000000  [dur 0.01 ms]
+      36.4942  +574.3 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_UNMAP 0xc0506d16 in=00000000000000000000000000000000c837ceb600000000000000000000000000000000000000000000000000000000   [dur 0.01 ms]
+      36.4942  +574.3 ms  IOCTL /dev/mmz_userdev XM_IOC_MMB_USER_UNMAP 0xc0506d16 in=000000000000000000000000000000000050ceb600000000000000000000000000000000000000000000000000000000   [dur 0.01 ms]
+      36.4942  +574.4 ms  IOCTL /dev/isp XM_IOCTL_ISP_PUT_STAT_BUFF 0x40204d0a in=01000000c8170000c8e7ec3d00000000000000000800000000c0ec3d00000000 -> 0  [dur 0.03 ms]
+  first [DN] tick after: 35.9362 s (+16.3 ms): state DAY luma 53 RG 0.57 BG 0.48
+  other threads 34.92 .. 38.92 s, every record that is not a per-frame loop call:
+      35.7929   -127.0 ms prompt_playback /dev/gpio GPIO_SETUP 0x00000001 in=0000000011000000010000000000000000000000 -> -1
+      35.8940    -25.9 ms media_packer fopen(/mnt/config/media_packer) -> fd -1 err 2
+      36.1719   +252.0 ms npu_person   open(/dev/npu.0) -> fd 49
+      36.2150   +295.1 ms npu_person   close(49) /dev/npu.0
+      36.2242   +304.3 ms npu_person   open(/dev/npu.0) -> fd 49
+      36.2681   +348.2 ms npu_person   close(49) /dev/npu.0
+      36.2745   +354.6 ms npu_person   open(/dev/npu.0) -> fd 49
+      36.2954   +375.5 ms prompt_playback fopen(/mnt/data/ready4pairing.pcm) -> fd -1 err 2
+      36.3161   +396.2 ms npu_person   close(49) /dev/npu.0
+      36.3249   +405.0 ms npu_person   open(/dev/npu.0) -> fd 49
+      36.3677   +447.8 ms npu_person   close(49) /dev/npu.0
+      36.3744   +454.5 ms npu_person   open(/dev/npu.0) -> fd 49
+      36.4174   +497.5 ms npu_person   close(49) /dev/npu.0
+      36.4267   +506.8 ms npu_person   open(/dev/npu.0) -> fd 49
+      36.4690   +549.1 ms npu_person   close(49) /dev/npu.0
+      36.4755   +555.6 ms npu_person   open(/dev/npu.0) -> fd 49
+      36.5211   +601.2 ms npu_person   close(49) /dev/npu.0
+      36.5312   +611.3 ms npu_person   open(/dev/npu.0) -> fd 49
+      36.5750   +655.1 ms npu_person   close(49) /dev/npu.0
+      36.5819   +662.0 ms npu_person   open(/dev/npu.0) -> fd 49
+      36.6250   +705.1 ms npu_person   close(49) /dev/npu.0
+      36.6318   +711.9 ms npu_person   open(/dev/npu.0) -> fd 49
+      36.6760   +756.1 ms npu_person   close(49) /dev/npu.0
+      36.6846   +764.7 ms npu_person   open(/dev/npu.0) -> fd 49
+      36.7264   +806.5 ms npu_person   close(49) /dev/npu.0
+      36.7332   +813.3 ms npu_person   open(/dev/npu.0) -> fd 49
+      36.7763   +856.5 ms npu_person   close(49) /dev/npu.0
+      36.7851   +865.2 ms npu_person   open(/dev/npu.0) -> fd 49
+      36.8277   +907.8 ms npu_person   close(49) /dev/npu.0
+      36.8344   +914.6 ms npu_person   open(/dev/npu.0) -> fd 49
+      36.8772   +957.3 ms npu_person   close(49) /dev/npu.0
+      36.8861   +966.2 ms npu_person   open(/dev/npu.0) -> fd 49
+      36.9277  +1007.9 ms npu_person   close(49) /dev/npu.0
+      36.9343  +1014.4 ms npu_person   open(/dev/npu.0) -> fd 49
+      36.9767  +1056.8 ms npu_person   close(49) /dev/npu.0
+      36.9854  +1065.5 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.0277  +1107.8 ms npu_person   close(49) /dev/npu.0
+      37.0345  +1114.6 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.0769  +1157.0 ms npu_person   close(49) /dev/npu.0
+      37.0855  +1165.6 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.1275  +1207.6 ms npu_person   close(49) /dev/npu.0
+      37.1343  +1214.4 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.1770  +1257.1 ms npu_person   close(49) /dev/npu.0
+      37.1859  +1266.0 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.2277  +1307.8 ms npu_person   close(49) /dev/npu.0
+      37.2347  +1314.8 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.2791  +1359.2 ms npu_person   close(49) /dev/npu.0
+      37.2861  +1366.2 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.3281  +1408.2 ms npu_person   close(49) /dev/npu.0
+      37.3347  +1414.8 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.3774  +1457.5 ms npu_person   close(49) /dev/npu.0
+      37.3792  +1459.3 ms sound_ai     open(/dev/npu.0) -> fd 49
+      37.4062  +1486.3 ms sound_ai     close(49) /dev/npu.0
+      37.4120  +1492.1 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.4524  +1532.6 ms npu_person   close(49) /dev/npu.0
+      37.4606  +1540.8 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.5006  +1580.7 ms npu_person   close(49) /dev/npu.0
+      37.5081  +1588.2 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.5500  +1630.1 ms npu_person   close(49) /dev/npu.0
+      37.5568  +1636.9 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.5990  +1679.1 ms npu_person   close(49) /dev/npu.0
+      37.6067  +1686.8 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.6470  +1727.1 ms npu_person   close(49) /dev/npu.0
+      37.6545  +1734.6 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.6969  +1777.0 ms npu_person   close(49) /dev/npu.0
+      37.7064  +1786.5 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.7483  +1828.5 ms npu_person   close(49) /dev/npu.0
+      37.7551  +1835.2 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.7989  +1879.0 ms npu_person   close(49) /dev/npu.0
+      37.8082  +1888.3 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.8499  +1930.1 ms npu_person   close(49) /dev/npu.0
+      37.8567  +1936.8 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.8989  +1979.0 ms npu_person   close(49) /dev/npu.0
+      37.9069  +1987.0 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.9473  +2027.4 ms npu_person   close(49) /dev/npu.0
+      37.9547  +2034.8 ms npu_person   open(/dev/npu.0) -> fd 49
+      37.9981  +2078.2 ms npu_person   close(49) /dev/npu.0
+      38.0082  +2088.3 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.0484  +2128.5 ms npu_person   close(49) /dev/npu.0
+      38.0554  +2135.5 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.0992  +2179.3 ms npu_person   close(49) /dev/npu.0
+      38.1085  +2188.6 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.1500  +2230.1 ms npu_person   close(49) /dev/npu.0
+      38.1567  +2236.8 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.1987  +2278.8 ms npu_person   close(49) /dev/npu.0
+      38.2071  +2287.2 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.2477  +2327.8 ms npu_person   close(49) /dev/npu.0
+      38.2550  +2335.1 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.2958  +2375.9 ms prompt_playback /dev/gpio GPIO_SETUP 0x00000001 in=0000000011000000010000000000000000000000 -> -1
+      38.2987  +2378.8 ms npu_person   close(49) /dev/npu.0
+      38.3094  +2389.5 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.3506  +2430.7 ms npu_person   close(49) /dev/npu.0
+      38.3574  +2437.6 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.4010  +2481.1 ms npu_person   close(49) /dev/npu.0
+      38.4082  +2488.3 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.4485  +2528.6 ms npu_person   close(49) /dev/npu.0
+      38.4606  +2540.7 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.5015  +2581.7 ms npu_person   close(49) /dev/npu.0
+      38.5104  +2590.5 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.5521  +2632.2 ms npu_person   close(49) /dev/npu.0
+      38.5588  +2638.9 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.6005  +2680.6 ms npu_person   close(49) /dev/npu.0
+      38.6090  +2689.1 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.6507  +2730.8 ms npu_person   close(49) /dev/npu.0
+      38.6575  +2737.6 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.6997  +2779.8 ms npu_person   close(49) /dev/npu.0
+      38.7075  +2787.6 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.7479  +2828.0 ms npu_person   close(49) /dev/npu.0
+      38.7554  +2835.5 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.7977  +2877.9 ms npu_person   close(49) /dev/npu.0
+      38.8088  +2888.9 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.8488  +2928.9 ms npu_person   close(49) /dev/npu.0
+      38.8559  +2936.0 ms npu_person   open(/dev/npu.0) -> fd 49
+      38.8980  +2978.1 ms npu_person   close(49) /dev/npu.0
+      38.9088  +2988.9 ms npu_person   open(/dev/npu.0) -> fd 49
+  per-frame loop records kept in [-1 s, +3 s] (window/sampled, not complete): isp XM_IOCTL_ISP_GET_ALG_BUFF x80, isp XM_IOCTL_ISP_GET_STAT_BUFF x80, isp XM_IOCTL_ISP_PUT_ALG_BUFF x80, isp XM_IOCTL_ISP_PUT_STAT_BUFF x80, isp XM_IOCTL_ISP_WAIT_FRAME_START x80, isp XM_IOC_MMB_FLUSH_DCACHE_DIRTY x48, isp _IO('M',0x0c) x3, isp _IO('M',0x0d) x3, led_blink GPIO_SET_VALUE x6, media XM_IOCTL_VENC_GET_BUF_INFO x51, media XM_IOCTL_VENC_GET_STREAM x54, media XM_IOCTL_VENC_RELEASE_STREAM x54, media XM_VENC_QUERY_STATUS x54, npu_person XM_IOCTL_NPU_GET_DDR_PROTECT x108, npu_person XM_IOCTL_NPU_IMG_EXT_CFG x55, npu_person XM_IOCTL_NPU_INFERENCE x196, npu_person XM_IOCTL_NPU_INIT_CFG x55, npu_person XM_IOCTL_NPU_SET_DDR_PROTECT x199, npu_person XM_IOCTL_NPU_STOP x54, npu_person XM_IOCTL_NPU_WAIT_IRQ x196, npu_person XM_IOCTL_VPSS_ACQUIRE_OCHN_FRAME x50, npu_person XM_IOCTL_VPSS_RELEASE_OCHN_FRAME x50, npu_person XM_IOC_MMB_FLUSH_DCACHE_DIRTY x1, npu_person XM_IOC_MMB_VIRT_GET_PHYS x165, npu_person _IOW('J',0x02,4) x55, npu_person _IOW('J',0x03,8) x55, npu_person _IOW('J',0x04,336) x55, npu_person _IOW('Y',0x20,24) x109, npu_person _IOWR('J',0x00,4) x55, osd _IOW('R',0x0a,4) x8, osd _IOWR('R',0x08,48) x8, prompt_playback GPIO_SET_VALUE x2, sd_feeder XM_IOCTL_VPSS_ACQUIRE_OCHN_FRAME x75, sd_feeder XM_IOCTL_VPSS_RELEASE_OCHN_FRAME x76, sd_feeder _IOW('E',0x27,208) x80, sound_ai XM_IOCTL_NPU_IMG_EXT_CFG x1, sound_ai XM_IOCTL_NPU_INFERENCE x2, sound_ai XM_IOCTL_NPU_INIT_CFG x1, sound_ai XM_IOCTL_NPU_STOP x1, sound_ai XM_IOCTL_NPU_WAIT_IRQ x2, sound_ai XM_IOC_MMB_VIRT_GET_PHYS x3, sound_ai _IOW('Y',0x20,24) x1
+  ISP WAIT_FRAME_START records kept: 80, largest gap 53.9 ms (records are sampled: a gap is only an upper bound)
+==============================================================================================================
+switch 1: forced NIGHT (IRCTL mode 2)   motor '6 1' at 233.1943 s
+  IRCTL set      233.1122 s  mode 0 -> 2  (motor +82.1 ms later)  force night
+  last [DN] tick 233.0944 s (-99.9 ms): state DAY luma 49 RG 0.57 BG 0.48 diff 0.09 night_cnt 0 day_cnt 0
+  app log (trace s, offset to the motor write):
+     233.1939    -0.4 ms  2026-11-29 08:18:01] [INFO] EVENT - IrLedOp
+     233.1940    -0.3 ms  2026-11-29 08:18:01] [INFO] Set to NIGHT mode
+     233.2085   +14.2 ms  2026-11-29 08:18:01] [NOTICE] Load 60 HZ IQ
+     233.2085   +14.2 ms  2026-11-29 08:18:01] [WARNING] Import PQ Bin file: /mnt/data/PQBin_night_mis4001_60HZ.bin
+     233.2283   +34.0 ms  2026-11-29 08:18:01] [PRINT] isp[0].length=111304
+     233.2286   +34.3 ms  2026-11-29 08:18:01] [PRINT] isp[1].length=1120
+     233.2288   +34.5 ms  2026-11-29 08:18:01] [PRINT] isp[2].length=7280
+     233.2289   +34.6 ms  2026-11-29 08:18:01] [PRINT] isp[3].length=0
+     233.2297   +35.4 ms  2026-11-29 08:18:01] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import isp success.
+     233.2299   +35.6 ms  2026-11-29 08:18:01] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import awb success.
+     233.2301   +35.8 ms  2026-11-29 08:18:01] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import ae success.
+     233.2303   +36.0 ms  2026-11-29 08:18:01] [PRINT] Import ISP total len: 119852
+  trace, main thread 232.894 .. 233.794 s:
+     233.1943    +0.0 ms  RW    /dev/stepper0 write 362031 -> 3  [dur 13.50 ms]
+     233.2080   +13.7 ms  OPEN  fopen(/mnt/data/PQBin_night_mis4001_60HZ.bin) -> fd 58
+     233.2262   +31.9 ms  IOCTL /dev/sys _IOR('Y',0x0e,4) 0x8004590e in=ffffffff out=01000000 -> 0  [dur 2.33 ms]
+  no [DN] tick within 1 s after the switch (forced mode: the tick reads no statistics)
+  other threads 232.19 .. 236.19 s, every record that is not a per-frame loop call:
+     233.0274   -166.9 ms npu_person   open(/dev/npu.0) -> fd 49
+     233.0692   -125.1 ms npu_person   close(49) /dev/npu.0
+  per-frame loop records kept in [-1 s, +3 s] (window/sampled, not complete): isp XM_IOCTL_ISP_GET_ALG_BUFF x50, isp XM_IOCTL_ISP_GET_STAT_BUFF x3, isp XM_IOCTL_ISP_PUT_ALG_BUFF x50, isp XM_IOCTL_ISP_PUT_STAT_BUFF x3, isp XM_IOCTL_ISP_WAIT_FRAME_START x1, isp XM_IOC_MMB_FLUSH_DCACHE_DIRTY x34, isp _IO('M',0x0c) x3, isp _IO('M',0x0d) x3, isp _IOR('Y',0x04,8) x50, led_blink GPIO_SET_VALUE x2, media XM_IOCTL_VENC_GET_BUF_INFO x50, media XM_IOCTL_VENC_GET_STREAM x50, media XM_IOCTL_VENC_RELEASE_STREAM x50, media XM_VENC_QUERY_STATUS x50, npu_person XM_IOCTL_NPU_GET_DDR_PROTECT x1, npu_person XM_IOCTL_NPU_IMG_EXT_CFG x2, npu_person XM_IOCTL_NPU_INFERENCE x2, npu_person XM_IOCTL_NPU_INIT_CFG x2, npu_person XM_IOCTL_NPU_SET_DDR_PROTECT x1, npu_person XM_IOCTL_NPU_STOP x2, npu_person XM_IOCTL_NPU_WAIT_IRQ x2, npu_person XM_IOCTL_VPSS_ACQUIRE_OCHN_FRAME x2, npu_person XM_IOCTL_VPSS_RELEASE_OCHN_FRAME x26, npu_person XM_IOC_MMB_FLUSH_DCACHE_DIRTY x17, npu_person XM_IOC_MMB_VIRT_GET_PHYS x5, npu_person _IOW('J',0x02,4) x50, npu_person _IOW('J',0x03,8) x50, npu_person _IOW('J',0x04,336) x50, npu_person _IOW('Y',0x20,24) x4, npu_person _IOWR('J',0x00,4) x50, osd _IOW('R',0x0a,4) x2, osd _IOWR('R',0x08,48) x2, sd_feeder XM_IOCTL_VPSS_ACQUIRE_OCHN_FRAME x2, sd_feeder XM_IOCTL_VPSS_RELEASE_OCHN_FRAME x25, sd_feeder _IOW('E',0x27,208) x50, sound_ai XM_IOCTL_NPU_IMG_EXT_CFG x1, sound_ai XM_IOCTL_NPU_INIT_CFG x1, sound_ai XM_IOC_MMB_VIRT_GET_PHYS x2
+==============================================================================================================
+switch 2: auto -> DAY (algorithm, 40 ticks)   motor '6 0' at 360.1953 s
+  IRCTL set      356.1995 s  mode 2 -> 0  (motor +3995.8 ms later)  auto (the algorithm's state word set to night, the current state)
+  last [DN] tick 360.1949 s (-0.4 ms): state NIGHT luma 18 RG 0.91 BG 0.75 diff 0.16 night_cnt 0 day_cnt 39
+  app log (trace s, offset to the motor write):
+     360.1950    -0.3 ms  2026-11-29 08:20:08] [INFO] EVENT - IrLedOp
+     360.1950    -0.3 ms  2026-11-29 08:20:08] [INFO] Set to DAY mode
+     360.2079   +12.6 ms  2026-11-29 08:20:08] [NOTICE] Load 60 HZ IQ
+     360.2080   +12.6 ms  2026-11-29 08:20:08] [WARNING] Import PQ Bin file: /mnt/data/PQBin_day_mis4001_60HZ.bin
+     360.2086   +13.3 ms  2026-11-29 08:20:08] [PRINT] isp[0].length=111304
+     360.2088   +13.5 ms  2026-11-29 08:20:08] [PRINT] isp[1].length=1120
+     360.2090   +13.7 ms  2026-11-29 08:20:08] [PRINT] isp[2].length=7280
+     360.2092   +13.9 ms  2026-11-29 08:20:08] [PRINT] isp[3].length=0
+     360.2103   +14.9 ms  2026-11-29 08:20:08] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import isp success.
+     360.2105   +15.2 ms  2026-11-29 08:20:08] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import awb success.
+     360.2107   +15.4 ms  2026-11-29 08:20:08] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import ae success.
+     360.2110   +15.6 ms  2026-11-29 08:20:08] [PRINT] Import ISP total len: 119852
+  trace, main thread 359.895 .. 360.795 s:
+     360.1953    +0.0 ms  RW    /dev/stepper0 write 362030 -> 3  [dur 12.33 ms]
+     360.2079   +12.6 ms  OPEN  fopen(/mnt/data/PQBin_day_mis4001_60HZ.bin) -> fd 58
+     360.2088   +13.5 ms  IOCTL /dev/sys _IOR('Y',0x0e,4) 0x8004590e in=ffffffff out=01000000 -> 0  [dur 0.06 ms]
+  first [DN] tick after: 360.2939 s (+98.6 ms): state DAY luma 12 RG 0.72 BG 0.49
+  other threads 359.20 .. 363.20 s, every record that is not a per-frame loop call:
+  per-frame loop records kept in [-1 s, +3 s] (window/sampled, not complete): isp XM_IOCTL_ISP_GET_ALG_BUFF x30, isp XM_IOCTL_ISP_PUT_ALG_BUFF x30, isp _IOR('Y',0x04,8) x1, led_blink GPIO_SET_VALUE x1, media XM_IOCTL_VENC_GET_BUF_INFO x22, media XM_IOCTL_VENC_GET_STREAM x10, media XM_IOCTL_VENC_RELEASE_STREAM x10, media XM_VENC_QUERY_STATUS x10, npu_person XM_IOCTL_NPU_GET_DDR_PROTECT x1, npu_person XM_IOCTL_NPU_INFERENCE x1, npu_person XM_IOCTL_NPU_SET_DDR_PROTECT x1, npu_person XM_IOCTL_NPU_WAIT_IRQ x1, npu_person XM_IOCTL_VPSS_ACQUIRE_OCHN_FRAME x1, npu_person XM_IOCTL_VPSS_RELEASE_OCHN_FRAME x6, npu_person XM_IOC_MMB_FLUSH_DCACHE_DIRTY x1, npu_person XM_IOC_MMB_VIRT_GET_PHYS x2, npu_person _IOW('J',0x02,4) x32, npu_person _IOW('J',0x03,8) x32, npu_person _IOW('J',0x04,336) x32, npu_person _IOW('Y',0x20,24) x2, npu_person _IOWR('J',0x00,4) x32, sd_feeder XM_IOCTL_VPSS_ACQUIRE_OCHN_FRAME x1, sd_feeder XM_IOCTL_VPSS_RELEASE_OCHN_FRAME x7, sd_feeder _IOW('E',0x27,208) x31, sound_ai XM_IOC_MMB_VIRT_GET_PHYS x2

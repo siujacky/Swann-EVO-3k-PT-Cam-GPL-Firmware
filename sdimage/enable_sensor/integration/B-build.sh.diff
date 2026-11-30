@@ -1,0 +1,20 @@
+# sdimage/build.sh: against the file with sha256 3f9420431a9f9bc3b350fae4a782c8dd8966f5a26f091ac5868a72fdb2528ba5
+--- a/sdimage/build.sh
++++ b/sdimage/build.sh
+@@ -169,6 +169,16 @@
+ install -m 755 "$HERE/onvif/build/onvifd" "$R/usr/sbin/onvifd" && echo "   + /usr/sbin/onvifd"
+ install -m 755 "$HERE/onvif/build/bindlocal.so" "$R/lib/bindlocal.so" && echo "   + /lib/bindlocal.so"
+ 
++echo "== sensor clock/reset helper (byte-exact copy; built by enable_sensor/build.sh, run by S97media)"
++# replaces the vendor's /mnt/app/enable_sensor (STOCK_AUDIT.md step 2 #7). Off the PATH on purpose:
++# run by hand while the vendor app streams, it would stop the sensor clock under the live ISP.
++ES_DIR="$HERE/enable_sensor"
++es_sha=$(sed -n 's/^sha256: //p' "$ES_DIR/build-info.txt")
++[ -n "$es_sha" ] && [ "$(sha256sum < "$ES_DIR/enable_sensor" | cut -d' ' -f1)" = "$es_sha" ] \
++    || { echo "ERROR: enable_sensor/enable_sensor is not the binary enable_sensor/build-info.txt describes"; exit 1; }
++install -D -m 755 "$ES_DIR/enable_sensor" "$R/usr/libexec/cctv/enable_sensor"
++echo "   + /usr/libexec/cctv/enable_sensor ($(stat -c %s "$R/usr/libexec/cctv/enable_sensor") bytes, static, sha256 ${es_sha:0:16}...)"
++
+ echo "== SSH server (byte-exact copy; built by dropbear/build_dropbear.sh, started by S95ssh)"
+ # one static multi-call binary: the name it is started as picks dropbear / dropbearkey / scp
+ install -m 755 "$HERE/dropbear/dropbear" "$R/usr/sbin/dropbear"

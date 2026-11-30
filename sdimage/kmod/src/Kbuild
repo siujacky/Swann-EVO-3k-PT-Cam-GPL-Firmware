@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0-only
+obj-m := motor.o gpio_driver.o
+# -mword-relocations: addresses come from literal pools (R_ARM_ABS32) as in the stock modules,
+#   so these modules use exactly the relocation types the stock modules load with.
+# -fmacro-prefix-map: __FILE__ (used by might_sleep()) without the build directory.
+ccflags-y := -Werror -mword-relocations -fmacro-prefix-map=$(src)/=

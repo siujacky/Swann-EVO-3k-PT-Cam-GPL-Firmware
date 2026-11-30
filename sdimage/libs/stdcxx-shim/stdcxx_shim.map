@@ -1,0 +1,24 @@
+/* SPDX-License-Identifier: MIT
+ * Version nodes of the libstdc++.so.6 shim: the three that swann_2505ac's .gnu.version_r names
+ * for libstdc++.so.6, each holding the symbols the app binds to it (same nodes as in GCC's
+ * libstdc++: _Znaj/_ZdaPv/ios_base::Init in GLIBCXX_3.4, __cxa_throw_bad_array_new_length in
+ * CXXABI_1.3.8, __aeabi_atexit in CXXABI_ARM_1.3.3). Everything else stays local. */
+GLIBCXX_3.4 {
+  global:
+    _ZNSt8ios_base4InitC1Ev;
+    _ZNSt8ios_base4InitD1Ev;
+    _Znaj;
+    _ZdaPv;
+  local:
+    *;
+};
+
+CXXABI_1.3.8 {
+  global:
+    __cxa_throw_bad_array_new_length;
+};
+
+CXXABI_ARM_1.3.3 {
+  global:
+    __aeabi_atexit;
+};

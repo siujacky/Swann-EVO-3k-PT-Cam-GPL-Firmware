@@ -1,0 +1,182 @@
+[DN] ticks: 3466 (first 35.936 s, last 505.495 s); forced night set 233.1122 s, auto set 356.1995 s
+rule simulation mismatches: none (counters printed = values before the tick's own update)
+predicted switches: 360.1949 DAY
+motor IR writes: 35.9199 '6 0', 233.1943 '6 1', 360.1953 '6 0'
+
+phase    ticks t (s)             avg_luma               RG                     BG                     diff                   R/G/B mean (med)               flags vd/dk/br, cond ticks, max counters
+A-DAY     1973 35.94-233.09      40..66 (med 55)        0.56..0.61 (med 0.58)  0.46..0.50 (med 0.49)  0.06..0.15 (med 0.09)  643/1111/545                   vd 0 dk 0 br 1696; cond 0; max night_cnt 0 day_cnt 0
+C-NIGHT     40 356.29-360.19     18..18 (med 18.00)     0.91..0.92 (med 0.92)  0.75..0.76 (med 0.76)  0.16..0.16 (med 0.16)  62407/68176/51510              vd 0 dk 40 br 0; cond 40; max night_cnt 0 day_cnt 39
+C-DAY     1453 360.29-505.50     7..100 (med 55)        0.56..0.72 (med 0.57)  0.47..0.50 (med 0.48)  0.07..0.22 (med 0.08)  633/1111/539                   vd 0 dk 8 br 1444; cond 0; max night_cnt 0 day_cnt 0
+
+flag thresholds seen in the data (luma -> flags):
+  7:010, 8:010, 12:010, 14:010, 18:010, 28:000, 40:000, 41:000, 43:000, 44:000, 45:000, 46:000, 47:000, 48:000, 49:000, 50:001, 51:001, 52:001, 53:001, 54:001, 55:001, 56:001, 57:001, 58:001, 59:001, 60:001, 61:001, 62:001, 63:001, 64:001, 65:001, 66:001, 68:001, 73:001, 84:001, 94:001, 96:001, 100:001
+
+phase A start (first 25 ticks after the start-up DAY set):
+    35.9362 DAY   luma  53 RG 0.57 BG 0.48 diff 0.09  n/d 0/0  cond       
+    35.9943 DAY   luma  55 RG 0.57 BG 0.48 diff 0.09  n/d 0/0  cond       
+    36.0940 DAY   luma  55 RG 0.57 BG 0.48 diff 0.09  n/d 0/0  cond       
+    36.1939 DAY   luma  66 RG 0.58 BG 0.49 diff 0.08  n/d 0/0  cond       
+    36.2953 DAY   luma  65 RG 0.58 BG 0.49 diff 0.08  n/d 0/0  cond       
+    36.3953 DAY   luma  64 RG 0.58 BG 0.49 diff 0.08  n/d 0/0  cond       
+    36.4941 DAY   luma  62 RG 0.58 BG 0.49 diff 0.08  n/d 0/0  cond       
+    36.5939 DAY   luma  60 RG 0.58 BG 0.49 diff 0.08  n/d 0/0  cond       
+    36.6946 DAY   luma  58 RG 0.58 BG 0.49 diff 0.08  n/d 0/0  cond       
+    36.7944 DAY   luma  57 RG 0.58 BG 0.49 diff 0.08  n/d 0/0  cond       
+    36.8942 DAY   luma  56 RG 0.58 BG 0.49 diff 0.08  n/d 0/0  cond       
+    36.9940 DAY   luma  55 RG 0.58 BG 0.49 diff 0.08  n/d 0/0  cond       
+    37.0947 DAY   luma  55 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+    37.1945 DAY   luma  55 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+    37.2943 DAY   luma  55 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+    37.3941 DAY   luma  55 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+    37.4938 DAY   luma  55 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+    37.5945 DAY   luma  55 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+    37.6943 DAY   luma  55 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+    37.7940 DAY   luma  55 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+    37.8938 DAY   luma  55 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+    37.9946 DAY   luma  55 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+    38.0944 DAY   luma  55 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+    38.1942 DAY   luma  55 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+    38.2940 DAY   luma  55 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+phase A, last 30 ticks before the forced night (the luma dip 46-49 = bright flag off):
+   230.1939 DAY   luma  46 RG 0.57 BG 0.50 diff 0.08  n/d 0/0  cond       
+   230.2946 DAY   luma  46 RG 0.57 BG 0.50 diff 0.08  n/d 0/0  cond       
+   230.3954 DAY   luma  46 RG 0.57 BG 0.49 diff 0.08  n/d 0/0  cond       
+   230.4939 DAY   luma  46 RG 0.58 BG 0.48 diff 0.10  n/d 0/0  cond       
+   230.5944 DAY   luma  46 RG 0.58 BG 0.48 diff 0.10  n/d 0/0  cond       
+   230.6938 DAY   luma  46 RG 0.58 BG 0.48 diff 0.10  n/d 0/0  cond       
+   230.7944 DAY   luma  47 RG 0.58 BG 0.48 diff 0.10  n/d 0/0  cond       
+   230.8939 DAY   luma  47 RG 0.58 BG 0.47 diff 0.11  n/d 0/0  cond       
+   230.9955 DAY   luma  47 RG 0.58 BG 0.48 diff 0.10  n/d 0/0  cond       
+   231.0940 DAY   luma  47 RG 0.57 BG 0.50 diff 0.07  n/d 0/0  cond       
+   231.1946 DAY   luma  47 RG 0.57 BG 0.50 diff 0.07  n/d 0/0  cond       
+   231.2942 DAY   luma  47 RG 0.57 BG 0.50 diff 0.07  n/d 0/0  cond       
+   231.3939 DAY   luma  47 RG 0.58 BG 0.48 diff 0.11  n/d 0/0  cond       
+   231.4956 DAY   luma  47 RG 0.58 BG 0.47 diff 0.11  n/d 0/0  cond       
+   231.5940 DAY   luma  47 RG 0.58 BG 0.48 diff 0.11  n/d 0/0  cond       
+   231.6936 DAY   luma  47 RG 0.58 BG 0.48 diff 0.11  n/d 0/0  cond       
+   231.7941 DAY   luma  46 RG 0.58 BG 0.48 diff 0.10  n/d 0/0  cond       
+   231.8938 DAY   luma  46 RG 0.58 BG 0.48 diff 0.10  n/d 0/0  cond       
+   231.9949 DAY   luma  47 RG 0.57 BG 0.50 diff 0.08  n/d 0/0  cond       
+   232.0945 DAY   luma  49 RG 0.57 BG 0.50 diff 0.08  n/d 0/0  cond       
+   232.1939 DAY   luma  54 RG 0.56 BG 0.50 diff 0.06  n/d 0/0  cond       
+   232.2953 DAY   luma  56 RG 0.57 BG 0.48 diff 0.09  n/d 0/0  cond       
+   232.3939 DAY   luma  55 RG 0.57 BG 0.48 diff 0.08  n/d 0/0  cond       
+   232.4945 DAY   luma  54 RG 0.57 BG 0.48 diff 0.08  n/d 0/0  cond       
+   232.5958 DAY   luma  52 RG 0.57 BG 0.48 diff 0.08  n/d 0/0  cond       
+   232.6943 DAY   luma  51 RG 0.57 BG 0.48 diff 0.08  n/d 0/0  cond       
+   232.7948 DAY   luma  50 RG 0.57 BG 0.48 diff 0.09  n/d 0/0  cond       
+   232.8944 DAY   luma  49 RG 0.57 BG 0.48 diff 0.08  n/d 0/0  cond       
+   232.9939 DAY   luma  49 RG 0.57 BG 0.48 diff 0.08  n/d 0/0  cond       
+   233.0944 DAY   luma  49 RG 0.57 BG 0.48 diff 0.09  n/d 0/0  cond       
+phase C, first 70 ticks (auto from forced night; NIGHT -> DAY):
+   356.2947 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/0  cond day   BG<0.8+BG<0.9&diff>0.1
+   356.3946 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/1  cond day   BG<0.8+BG<0.9&diff>0.1
+   356.4945 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/2  cond day   BG<0.8+BG<0.9&diff>0.1
+   356.5949 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/3  cond day   BG<0.8+BG<0.9&diff>0.1
+   356.6948 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/4  cond day   BG<0.8+BG<0.9&diff>0.1
+   356.7960 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/5  cond day   BG<0.8+BG<0.9&diff>0.1
+   356.8949 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/6  cond day   BG<0.8+BG<0.9&diff>0.1
+   356.9938 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/7  cond day   BG<0.8+BG<0.9&diff>0.1
+   357.0950 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/8  cond day   BG<0.8+BG<0.9&diff>0.1
+   357.1950 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/9  cond day   BG<0.8+BG<0.9&diff>0.1
+   357.2955 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/10  cond day   BG<0.8+BG<0.9&diff>0.1
+   357.3940 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/11  cond day   BG<0.8+BG<0.9&diff>0.1
+   357.4937 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/12  cond day   BG<0.8+BG<0.9&diff>0.1
+   357.5942 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/13  cond day   BG<0.8+BG<0.9&diff>0.1
+   357.6938 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/14  cond day   BG<0.8+BG<0.9&diff>0.1
+   357.7963 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/15  cond day   BG<0.8+BG<0.9&diff>0.1
+   357.8941 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/16  cond day   BG<0.8+BG<0.9&diff>0.1
+   357.9942 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/17  cond day   BG<0.8+BG<0.9&diff>0.1
+   358.0953 NIGHT luma  18 RG 0.91 BG 0.76 diff 0.16  n/d 0/18  cond day   BG<0.8+BG<0.9&diff>0.1
+   358.1941 NIGHT luma  18 RG 0.92 BG 0.76 diff 0.16  n/d 0/19  cond day   BG<0.8+BG<0.9&diff>0.1
+   358.2940 NIGHT luma  18 RG 0.91 BG 0.76 diff 0.16  n/d 0/20  cond day   BG<0.8+BG<0.9&diff>0.1
+   358.3937 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/21  cond day   BG<0.8+BG<0.9&diff>0.1
+   358.4946 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/22  cond day   BG<0.8+BG<0.9&diff>0.1
+   358.5944 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/23  cond day   BG<0.8+BG<0.9&diff>0.1
+   358.6943 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/24  cond day   BG<0.8+BG<0.9&diff>0.1
+   358.7940 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/25  cond day   BG<0.8+BG<0.9&diff>0.1
+   358.8946 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/26  cond day   BG<0.8+BG<0.9&diff>0.1
+   358.9943 NIGHT luma  18 RG 0.92 BG 0.75 diff 0.16  n/d 0/27  cond day   BG<0.8+BG<0.9&diff>0.1
+   359.0940 NIGHT luma  18 RG 0.92 BG 0.75 diff 0.16  n/d 0/28  cond day   BG<0.8+BG<0.9&diff>0.1
+   359.1947 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/29  cond day   BG<0.8+BG<0.9&diff>0.1
+   359.2943 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/30  cond day   BG<0.8+BG<0.9&diff>0.1
+   359.3941 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/31  cond day   BG<0.8+BG<0.9&diff>0.1
+   359.4939 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/32  cond day   BG<0.8+BG<0.9&diff>0.1
+   359.5945 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/33  cond day   BG<0.8+BG<0.9&diff>0.1
+   359.6942 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/34  cond day   BG<0.8+BG<0.9&diff>0.1
+   359.7940 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/35  cond day   BG<0.8+BG<0.9&diff>0.1
+   359.8944 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/36  cond day   BG<0.8+BG<0.9&diff>0.1
+   359.9942 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/37  cond day   BG<0.8+BG<0.9&diff>0.1
+   360.0941 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/38  cond day   BG<0.8+BG<0.9&diff>0.1
+   360.1949 NIGHT luma  18 RG 0.91 BG 0.75 diff 0.16  n/d 0/39  cond day   BG<0.8+BG<0.9&diff>0.1
+   360.2939 DAY   luma  12 RG 0.72 BG 0.49 diff 0.22  n/d 0/0  cond       
+   360.3948 DAY   luma   7 RG 0.57 BG 0.48 diff 0.10  n/d 0/0  cond       
+   360.4944 DAY   luma   7 RG 0.57 BG 0.48 diff 0.10  n/d 0/0  cond       
+   360.5945 DAY   luma   8 RG 0.56 BG 0.47 diff 0.10  n/d 0/0  cond       
+   360.6955 DAY   luma   8 RG 0.57 BG 0.48 diff 0.09  n/d 0/0  cond       
+   360.7942 DAY   luma   7 RG 0.57 BG 0.48 diff 0.09  n/d 0/0  cond       
+   360.8943 DAY   luma   7 RG 0.57 BG 0.48 diff 0.09  n/d 0/0  cond       
+   360.9943 DAY   luma  14 RG 0.59 BG 0.48 diff 0.10  n/d 0/0  cond       
+   361.0942 DAY   luma  28 RG 0.59 BG 0.49 diff 0.10  n/d 0/0  cond       
+   361.1944 DAY   luma  54 RG 0.59 BG 0.49 diff 0.09  n/d 0/0  cond       
+   361.2943 DAY   luma  94 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+   361.3943 DAY   luma 100 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+   361.4944 DAY   luma  96 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+   361.5945 DAY   luma  84 RG 0.58 BG 0.49 diff 0.09  n/d 0/0  cond       
+   361.6946 DAY   luma  73 RG 0.58 BG 0.48 diff 0.09  n/d 0/0  cond       
+   361.7949 DAY   luma  68 RG 0.58 BG 0.48 diff 0.09  n/d 0/0  cond       
+   361.8949 DAY   luma  63 RG 0.58 BG 0.48 diff 0.09  n/d 0/0  cond       
+   361.9950 DAY   luma  61 RG 0.58 BG 0.48 diff 0.09  n/d 0/0  cond       
+   362.0951 DAY   luma  59 RG 0.58 BG 0.48 diff 0.09  n/d 0/0  cond       
+   362.1938 DAY   luma  57 RG 0.58 BG 0.48 diff 0.09  n/d 0/0  cond       
+   362.2958 DAY   luma  56 RG 0.58 BG 0.48 diff 0.09  n/d 0/0  cond       
+   362.3946 DAY   luma  56 RG 0.58 BG 0.48 diff 0.09  n/d 0/0  cond       
+   362.4938 DAY   luma  55 RG 0.58 BG 0.48 diff 0.09  n/d 0/0  cond       
+   362.5949 DAY   luma  55 RG 0.58 BG 0.48 diff 0.09  n/d 0/0  cond       
+   362.6938 DAY   luma  55 RG 0.58 BG 0.48 diff 0.09  n/d 0/0  cond       
+   362.7950 DAY   luma  55 RG 0.58 BG 0.48 diff 0.09  n/d 0/0  cond       
+   362.8941 DAY   luma  55 RG 0.58 BG 0.48 diff 0.09  n/d 0/0  cond       
+   362.9938 DAY   luma  55 RG 0.57 BG 0.50 diff 0.07  n/d 0/0  cond       
+   363.0945 DAY   luma  55 RG 0.57 BG 0.50 diff 0.07  n/d 0/0  cond       
+   363.1941 DAY   luma  55 RG 0.57 BG 0.50 diff 0.07  n/d 0/0  cond       
+
+tick spacing (gaps < 1 s): median 0.0999 s, min 0.0581, max 0.1163, n 3464
+gaps >= 0.15 s between ticks: 233.094-356.295
+
+BE statistics (mmzdump) -> the [DN] inputs (means = group-A sums / first non-zero count of C, B, A):
+  isp_A1_litday.mmz            s0 h0 t   76.803 cntA 1865065 cntB 1865065 cntC 1962027  R/G/B mean    635.92   1101.54    541.91  RG 0.577 BG 0.492 diff 0.085  nearest tick 76.794 635.93/1101.59/541.87 0.58/0.49
+  isp_A1_litday.mmz            s0 h1 t   76.803 cntA 1865231 cntB 1865231 cntC 1962282  R/G/B mean    635.93   1101.59    541.87  RG 0.577 BG 0.492 diff 0.085  nearest tick 76.794 635.93/1101.59/541.87 0.58/0.49
+  isp_A1_litday.mmz            s1 h0 t   77.508 cntA 1866593 cntB 1866593 cntC 1963132  R/G/B mean    635.65   1101.42    541.84  RG 0.577 BG 0.492 diff 0.085  nearest tick 77.495 635.61/1101.47/541.89 0.58/0.49
+  isp_A1_litday.mmz            s1 h1 t   77.508 cntA 1866674 cntB 1866674 cntC 1963213  R/G/B mean    635.61   1101.47    541.89  RG 0.577 BG 0.492 diff 0.085  nearest tick 77.495 635.61/1101.47/541.89 0.58/0.49
+  isp_A1_litday.mmz            s2 h0 t   78.213 cntA 1868541 cntB 1868541 cntC 1963940  R/G/B mean    635.64   1101.71    542.00  RG 0.577 BG 0.492 diff 0.085  nearest tick 78.194 635.52/1101.60/542.03 0.58/0.49
+  isp_A1_litday.mmz            s2 h1 t   78.213 cntA 1868460 cntB 1868460 cntC 1964230  R/G/B mean    635.52   1101.60    542.03  RG 0.577 BG 0.492 diff 0.085  nearest tick 78.194 635.52/1101.60/542.03 0.58/0.49
+  isp_A2_litday.mmz            s0 h0 t  185.473 cntA 1890601 cntB 1890601 cntC 1973739  R/G/B mean    645.26   1119.78    551.27  RG 0.576 BG 0.492 diff 0.084  nearest tick 185.495 645.43/1120.10/551.49 0.58/0.49
+  isp_A2_litday.mmz            s0 h1 t  185.473 cntA 1889664 cntB 1889664 cntC 1973610  R/G/B mean    645.43   1120.10    551.49  RG 0.576 BG 0.492 diff 0.084  nearest tick 185.495 645.43/1120.10/551.49 0.58/0.49
+  isp_A2_litday.mmz            s1 h0 t  186.177 cntA 1889540 cntB 1889540 cntC 1973339  R/G/B mean    645.79   1120.80    551.90  RG 0.576 BG 0.492 diff 0.084  nearest tick 186.194 645.67/1120.67/551.93 0.58/0.49
+  isp_A2_litday.mmz            s1 h1 t  186.177 cntA 1889561 cntB 1889561 cntC 1973232  R/G/B mean    645.67   1120.67    551.93  RG 0.576 BG 0.492 diff 0.084  nearest tick 186.194 645.67/1120.67/551.93 0.58/0.49
+  isp_A2_litday.mmz            s2 h0 t  186.880 cntA 1891137 cntB 1891137 cntC 1973644  R/G/B mean    645.83   1121.17    551.95  RG 0.576 BG 0.492 diff 0.084  nearest tick 186.894 645.98/1121.27/552.02 0.58/0.49
+  isp_A2_litday.mmz            s2 h1 t  186.880 cntA 1890778 cntB 1890778 cntC 1973470  R/G/B mean    645.98   1121.27    552.02  RG 0.576 BG 0.492 diff 0.084  nearest tick 186.894 645.98/1121.27/552.02 0.58/0.49
+  isp_B1_night_lit.mmz         s0 h0 t  250.980 cntA    4074 cntB    4074 cntC   23592  R/G/B mean   8058.78   8673.38   6527.00  RG 0.929 BG 0.753 diff 0.177  nearest tick   
+  isp_B1_night_lit.mmz         s0 h1 t  250.980 cntA    4241 cntB    4241 cntC   24359  R/G/B mean   7939.56   8502.26   6361.66  RG 0.934 BG 0.748 diff 0.186  nearest tick   
+  isp_B1_night_lit.mmz         s1 h0 t  251.687 cntA    9764 cntB    9764 cntC   27694  R/G/B mean   5528.59   5896.12   4184.83  RG 0.938 BG 0.710 diff 0.228  nearest tick   
+  isp_B1_night_lit.mmz         s1 h1 t  251.687 cntA    9722 cntB    9722 cntC   29146  R/G/B mean   5316.21   5701.73   4056.21  RG 0.932 BG 0.711 diff 0.221  nearest tick   
+  isp_B1_night_lit.mmz         s2 h0 t  252.392 cntA   10113 cntB   10113 cntC   25382  R/G/B mean   5718.17   6096.68   4372.93  RG 0.938 BG 0.717 diff 0.221  nearest tick   
+  isp_B1_night_lit.mmz         s2 h1 t  252.392 cntA   10471 cntB   10471 cntC   26076  R/G/B mean   5498.64   5877.42   4178.93  RG 0.936 BG 0.711 diff 0.225  nearest tick   
+  isp_B2_night_lit.mmz         s0 h0 t  352.060 cntA       1 cntB       1 cntC    9272  R/G/B mean  61238.80  67127.95  50487.70  RG 0.912 BG 0.752 diff 0.160  nearest tick   
+  isp_B2_night_lit.mmz         s0 h1 t  352.060 cntA       0 cntB       0 cntC    9141  R/G/B mean  62140.77  68110.08  51231.50  RG 0.912 BG 0.752 diff 0.160  nearest tick   
+  isp_B2_night_lit.mmz         s1 h0 t  352.764 cntA       0 cntB       0 cntC    9154  R/G/B mean  61720.68  67734.71  50981.96  RG 0.911 BG 0.753 diff 0.159  nearest tick   
+  isp_B2_night_lit.mmz         s1 h1 t  352.764 cntA       0 cntB       0 cntC    9256  R/G/B mean  61065.98  67004.57  50430.76  RG 0.911 BG 0.753 diff 0.159  nearest tick   
+  isp_B2_night_lit.mmz         s2 h0 t  353.470 cntA       1 cntB       1 cntC    9123  R/G/B mean  62026.91  68036.63  51276.08  RG 0.912 BG 0.754 diff 0.158  nearest tick   
+  isp_B2_night_lit.mmz         s2 h1 t  353.470 cntA       1 cntB       1 cntC    9135  R/G/B mean  61922.90  67927.07  51179.95  RG 0.912 BG 0.753 diff 0.158  nearest tick   
+  isp_C1_auto_after_night.mmz  s0 h0 t  387.891 cntA 1942714 cntB 1942714 cntC 1977828  R/G/B mean    640.70   1105.38    526.61  RG 0.580 BG 0.476 diff 0.103  nearest tick 387.894 640.70/1105.38/526.61 0.58/0.48
+  isp_C1_auto_after_night.mmz  s0 h1 t  387.891 cntA 1942685 cntB 1942685 cntC 1977910  R/G/B mean    640.55   1105.17    526.48  RG 0.580 BG 0.476 diff 0.103  nearest tick 387.894 640.70/1105.38/526.61 0.58/0.48
+  isp_C1_auto_after_night.mmz  s1 h0 t  388.596 cntA 1896613 cntB 1896613 cntC 1972097  R/G/B mean    629.25   1103.79    547.43  RG 0.570 BG 0.496 diff 0.074  nearest tick 388.594 629.25/1103.79/547.43 0.57/0.50
+  isp_C1_auto_after_night.mmz  s1 h1 t  388.596 cntA 1896955 cntB 1896955 cntC 1972205  R/G/B mean    629.24   1103.74    547.43  RG 0.570 BG 0.496 diff 0.074  nearest tick 388.594 629.25/1103.79/547.43 0.57/0.50
+  isp_C1_auto_after_night.mmz  s2 h0 t  389.301 cntA 1896548 cntB 1896548 cntC 1972008  R/G/B mean    629.67   1104.67    548.06  RG 0.570 BG 0.496 diff 0.074  nearest tick 389.294 629.67/1104.67/548.06 0.57/0.50
+  isp_C1_auto_after_night.mmz  s2 h1 t  389.301 cntA 1896686 cntB 1896686 cntC 1971994  R/G/B mean    629.62   1104.63    547.97  RG 0.570 BG 0.496 diff 0.074  nearest tick 389.294 629.67/1104.67/548.06 0.57/0.50
+  isp_C2_auto_after_night.mmz  s0 h0 t  502.247 cntA 1943204 cntB 1943204 cntC 1978311  R/G/B mean    635.02   1122.91    541.55  RG 0.566 BG 0.482 diff 0.083  nearest tick 502.295 635.02/1122.91/541.55 0.57/0.48
+  isp_C2_auto_after_night.mmz  s0 h1 t  502.247 cntA 1943552 cntB 1943552 cntC 1978430  R/G/B mean    634.96   1122.89    541.53  RG 0.565 BG 0.482 diff 0.083  nearest tick 502.295 635.02/1122.91/541.55 0.57/0.48
+  isp_C2_auto_after_night.mmz  s1 h0 t  502.951 cntA 1943242 cntB 1943242 cntC 1978333  R/G/B mean    635.17   1123.13    541.67  RG 0.566 BG 0.482 diff 0.083  nearest tick 502.994 635.17/1123.13/541.67 0.57/0.48
+  isp_C2_auto_after_night.mmz  s1 h1 t  502.951 cntA 1943121 cntB 1943121 cntC 1978325  R/G/B mean    635.07   1123.06    541.66  RG 0.565 BG 0.482 diff 0.083  nearest tick 502.994 635.17/1123.13/541.67 0.57/0.48
+  isp_C2_auto_after_night.mmz  s2 h0 t  503.659 cntA 1942958 cntB 1942958 cntC 1978136  R/G/B mean    634.91   1122.65    541.41  RG 0.566 BG 0.482 diff 0.083  nearest tick 503.694 634.91/1122.65/541.41 0.57/0.48
+  isp_C2_auto_after_night.mmz  s2 h1 t  503.659 cntA 1942794 cntB 1942794 cntC 1978257  R/G/B mean    634.95   1122.69    541.48  RG 0.566 BG 0.482 diff 0.083  nearest tick 503.694 634.91/1122.65/541.41 0.57/0.48

@@ -1,0 +1,86 @@
+#!/bin/sh
+# cctv-sd: vendor media stack. Same order and parameters as the vendor loader
+# (/mnt/data/modules/load ipro8500rv11al -i -osmem 67, run by the stock
+# /mnt/app/scripts/S97mpp_drivers) - but efuse.sh (irreversible eFuse programming) is
+# not run, and the MMZ window is computed with shell arithmetic: the vendor loader
+# feeds "0x38000000" through awk, and BusyBox >= 1.34 awk no longer parses hex input,
+# which yields a bogus MMZ base (media drivers then fail with "Mmz malloc failed").
+# Not loaded, although the vendor loader has them. They are named here without their SDK
+# prefix on purpose: a check that looks for module names in this file (build_parts.sh's did,
+# comments included) must not ask for their files, which may leave the data partition.
+#  - otp: OTP/eFuse access with a switch that enables OTP programming. It exports nothing,
+#    no module depends on it, and the vendor programs never open its /dev/otp or /proc/umap/otp.
+#  - pm, fb: they failed at every boot (pm needs lsadc, which is never loaded; fb needs a
+#    framebuffer core this kernel does not have), so they never ran.
+
+MEM_START=$((0x38000000))   # DDR base
+MEM_TOTAL=128               # MiB of DDR
+OS_MEM=67                   # MiB for Linux - must match mem=67M on the kernel cmdline
+
+case "$1" in
+  start)
+    cd /mnt/data/modules || { echo "[sd] media: /mnt/data/modules missing"; exit 0; }
+    MMZ_START=$(printf '0x%x' $((MEM_START + OS_MEM * 1024 * 1024)))
+    MMZ_SIZE="$((MEM_TOTAL - OS_MEM))M"
+    case " $(cat /proc/cmdline) " in
+      *" mem=${OS_MEM}M "*) ;;
+      *) echo "[sd] media: WARNING kernel mem= is not ${OS_MEM}M" ;;
+    esac
+    echo "[sd] media: MMZ $MMZ_START size $MMZ_SIZE"
+    insmod xm_osal.ko mmz_allocator=xmedia mmz=anonymous,0,$MMZ_START,$MMZ_SIZE \
+      || echo "[sd] media: xm_osal FAILED"
+    for m in xm_common xm_vgs xm_region xm_isp xm_vpss xm_vi xm_chnl xm_vedu xm_rc \
+             xm_jpege xm_h264e xm_venc xm_vo xm_cipher_drv \
+             xm_acomm xm_aio xm_ao xm_ai xm_aenc xm_adec xm_npu; do
+      insmod $m.ko || echo "[sd] media: $m FAILED"
+    done
+    # pan/tilt + IR-cut (motor) and the vendor app's /dev/gpio (gpio_driver): cctv-sd's own GPL
+    # modules with the same interface (/lib/modules/cctv, built by sdimage/kmod) come first. The
+    # stock ones (the two insmod lines at the end) are loaded instead when ours cannot be loaded,
+    # when /mnt/persist/cctv/kmod-stock exists (back to the stock modules without a new image:
+    # touch it and reboot; a factory reset removes it), and for one boot after a boot with ours
+    # that ended within 10 minutes (crash guard: an oops reboots the camera 10 s later, so a crash
+    # at every start would be a reboot loop). kmod-trying exists from here until 10 minutes of
+    # uptime, so any shorter boot (a crash, a power cut, but also a reboot: inittab unmounts
+    # /mnt/persist before anything could remove the file) makes the next boot use the stock ones;
+    # the boot after that tries ours again. A RAM-test or maintenance boot (console=ttyAMA0) has
+    # no guard: someone is watching it, and the boot after it is a normal one again.
+    kmod_why=
+    kmod_try=/mnt/persist/cctv/kmod-trying
+    if [ -e /mnt/persist/cctv/kmod-stock ]; then
+      kmod_why="/mnt/persist/cctv/kmod-stock exists"
+    else
+      case " $(cat /proc/cmdline) " in
+        *" console=ttyAMA0"*) ;;
+        *) if [ -e $kmod_try ]; then
+             rm -f $kmod_try; sync -f /mnt/persist
+             kmod_why="crash guard: the last boot with ours ended within 10 minutes"
+             echo "cctv-sd: kmod: $kmod_why, stock modules for this boot" > /dev/kmsg
+           elif : > $kmod_try; then
+             sync -f /mnt/persist
+             ( sleep 600; rm -f $kmod_try; sync -f /mnt/persist ) < /dev/null > /dev/null 2>&1 &
+           fi ;;
+      esac
+    fi
+    kmod_ours() {   # <module>: 0 when ours is loaded, else 1 and the stock one (next line) loads
+      [ -z "$kmod_why" ] && [ -f /lib/modules/cctv/$1.ko ] && insmod /lib/modules/cctv/$1.ko && return 0
+      echo "[sd] media: $1: using the stock module${kmod_why:+ ($kmod_why)}"
+      return 1
+    }
+    kmod_ours gpio_driver ||
+    insmod /mnt/data/modules/gpio_driver.ko
+    kmod_ours motor ||
+    insmod /mnt/data/modules/motor.ko
+    # sensor master clock (24 MHz) on + a 200 us reset pulse, before the vendor app probes the
+    # sensor over I2C. cctv-sd's own tool (sdimage/enable_sensor) makes the same system calls as
+    # the vendor's /mnt/app/enable_sensor and prints the same lines. It is kept off the PATH: run
+    # by hand while the app streams, it would stop the sensor clock under the live ISP.
+    if [ -x /usr/libexec/cctv/enable_sensor ]; then
+        echo "[sd] media: sensor clock + reset (cctv-sd enable_sensor)"
+        /usr/libexec/cctv/enable_sensor
+    else
+        echo "[sd] media: WARNING /usr/libexec/cctv/enable_sensor missing - the sensor is not powered before the app starts"
+    fi
+    ;;
+esac
+exit 0

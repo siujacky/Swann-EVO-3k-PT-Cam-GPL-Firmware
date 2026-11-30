@@ -1,0 +1,109 @@
+  45.3815 tid=2140 OPEN /dev/ai fd=35
+  45.3817 tid=2140 OPEN /dev/ao fd=36
+  45.3818 tid=2140 OPEN /dev/adec fd=37
+  45.3819 tid=2140 OPEN /dev/aenc fd=38
+  45.3820 tid=2140 /dev/ai _IOWR('Z',0x00,84) fd=35 req=c0545a00 arg=b69c2250 #1 ret=0 err=0 dur=30us flags=0
+      in : 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+      out: 00000000 00000001 00001f40 00000001 00000010 00000010 000000a0 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000001 00000000 00000000 00000000 00000000 00000000
+  45.3821 tid=2140 /dev/ai _IOW('Z',0x01,84) fd=35 req=40545a01 arg=b69c2248 #1 ret=0 err=0 dur=29us flags=0
+      in : 00000000 00000001 00001f40 00000001 00000010 00000010 000000a0 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000001 00000000 00000000 00000000 00000000 00000000
+  45.3822 tid=2140 /dev/ai _IOWR('Z',0x04,4) fd=35 req=c0045a04 arg=b69c229c #1 ret=0 err=0 dur=15888us flags=0
+      in : 00000000
+  45.3981 tid=2140 /dev/ai _IOW('Z',0x06,8) fd=35 req=40085a06 arg=b69c21d8 #1 ret=0 err=0 dur=91us flags=0
+      in : 00000000 00000000
+  45.3983 tid=2140 /dev/ai _IOWR('Z',0x02,84) fd=35 req=c0545a02 arg=b69c2230 #1 ret=0 err=0 dur=23us flags=0
+      in : 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+      out: 00000000 00000001 00001f40 00000001 00000010 00000010 000000a0 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000001 00000000 00000000 00000000 00000000 00000000
+  45.3983 tid=2140 OPEN /dev/acomm fd=39
+  45.3985 tid=2140 /dev/acomm XM_ACOMM_MEM_BIND fd=39 req=c0285302 arg=b69c2138 #1 ret=0 err=0 dur=27us flags=0
+      in : 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 001e0100 00000000
+      out: 00000000 00000000 00000c0c 00000000 cf1c3000 00000000 3f5cc000 00000000 001e0100 00000000
+  45.3986 tid=2140 /dev/ai _IOWR('Z',0x12,4) fd=35 req=c0045a12 arg=b69c21b4 #1 ret=0 err=0 dur=24us flags=0
+      in : 000000c0
+      out: 00000000
+  45.3987 tid=2140 OPEN /dev/acomm fd=40
+  45.3988 tid=2140 /dev/acomm XM_ACOMM_MEM_ADD fd=40 req=40285300 arg=b69c2138 #1 ret=0 err=0 dur=25us flags=0
+      in : 00000001 00000000 00000c0c b6f8fce4 b5871e00 00000000 00000000 00000000 001e0200 00000000
+  45.3989 tid=2140 /dev/ai _IOWR('Z',0x0a,16) fd=35 req=c0105a0a arg=b69c21d8 #1 ret=0 err=0 dur=19us flags=0
+      in : 00000000 00000000 00000000 00000001
+      out: 00000000 00000000 3f5cd000 00000000
+  45.3994 tid=2140 /dev/acomm XM_ACOMM_MEM_WAKEUP fd=39 req=c0085304 arg=b59c9038 #1 ret=0 err=0 dur=39us flags=0
+      in : 001e0100 00000000
+  45.3995 tid=2140 /dev/acomm XM_ACOMM_MEM_WAKEUP fd=39 req=c0085304 arg=b59c9038 #2 ret=0 err=0 dur=21us flags=0
+      in : 001e0100 00000000
+  45.3999 tid=2140 /dev/acomm XM_ACOMM_MEM_WAKEUP fd=39 req=c0085304 arg=b59c9038 #3 ret=0 err=0 dur=39us flags=0
+      in : 001e0100 00000000
+  45.4000 tid=2140 /dev/ai _IOWR('Z',0x0b,16) fd=35 req=c0105a0b arg=b69c2260 #1 ret=0 err=0 dur=118us flags=0
+      in : 00000000 00000000 00000001 00000001
+  45.4002 tid=2140 OPEN /dev/acomm fd=41
+  45.4003 tid=2140 /dev/acomm XM_ACOMM_MEM_BIND fd=41 req=c0285302 arg=b69c21e0 #2 ret=0 err=0 dur=33us flags=0
+      in : 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 001e0400 00000000
+      out: 00000000 00000000 00000c0c 00000000 cf1db000 00000000 3f5cf000 00000000 001e0400 00000000
+  45.4008 tid=2140 /dev/ai _IOW('Z',0x08,8) fd=35 req=40085a08 arg=b69c2284 #1 ret=0 err=0 dur=33us flags=0
+      in : 00000000 00000000
+  45.4009 tid=2140 /dev/ai _IOWR('Z',0x0f,12) fd=35 req=c00c5a0f arg=b69c22a8 #1 ret=0 err=0 dur=23us flags=0
+      in : 00000000 20000001 b69c22e8
+  45.4010 tid=2140 /dev/ao _IOWR('X',0x00,52) fd=36 req=c0345800 arg=b69c2270 #1 ret=0 err=0 dur=16us flags=0
+      in : 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+      out: 00000000 00000000 00003e80 00000001 00000010 0000000a 000000a0 00000000 00000000 00000000 00000000 00000000 00000000
+  45.4010 tid=2140 /dev/ao _IOWR('X',0x01,52) fd=36 req=c0345801 arg=b69c2268 #1 ret=0 err=0 dur=42us flags=0
+      in : 00000000 00000001 00001f40 00000001 00000010 0000000a 000000a0 00000000 00000000 00000000 00000000 00000000 00000000
+  45.4011 tid=2140 /dev/ao _IOWR('X',0x02,52) fd=36 req=c0345802 arg=b69c2220 #1 ret=0 err=0 dur=17us flags=0
+      in : 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+      out: 00000000 00000001 00001f40 00000001 00000010 0000000a 000000a0 00000000 00000000 00000000 00000000 00000000 00000000
+  45.4012 tid=2140 /dev/ao _IOWR('X',0x04,4) fd=36 req=c0045804 arg=b69c226c #1 ret=0 err=0 dur=19678us flags=0
+      in : 00000000
+  45.4210 tid=2140 /dev/ao _IOWR('X',0x07,8) fd=36 req=c0085807 arg=b69c2248 #1 ret=0 err=0 dur=80us flags=0
+      in : 00000000 00000000
+  45.4211 tid=2140 /dev/ao _IOWR('X',0x0d,16) fd=36 req=c010580d arg=b69c2258 #1 ret=0 err=0 dur=22us flags=0
+      in : 00000000 00000000 00562940 004c0814
+      out: 00000000 00000000 3f5d1000 00000000
+  45.4212 tid=2140 OPEN /dev/acomm fd=42
+  45.4215 tid=2140 /dev/acomm XM_ACOMM_MEM_ADD fd=42 req=40285300 arg=b69c21e8 #2 ret=0 err=0 dur=30us flags=0
+      in : 00000000 00000000 00001d24 004c7348 b4aeb000 00000000 3f5d2000 00000000 001f0200 00000000
+  45.4216 tid=2140 OPEN /dev/acomm fd=43
+  45.4219 tid=2140 /dev/ao _IOWR('X',0x09,8) fd=36 req=c0085809 arg=b69c228c #1 ret=0 err=0 dur=71us flags=0
+      in : 00000000 00000000
+  45.5125 tid=2140 /dev/ai _IOWR('Z',0x0f,12) fd=35 req=c00c5a0f arg=b69c2250 #2 ret=0 err=0 dur=45us flags=0
+      in : 00000000 20000001 b69c2284
+  45.5128 tid=2140 /dev/ao _IOWR('X',0x06,12) fd=36 req=c00c5806 arg=b69c2250 #1 ret=0 err=0 dur=31us flags=0
+      in : 00000000 03000002 b69c2284
+  45.5150 tid=2140 /dev/acomm XM_ACOMM_MEM_STATUS fd=40 req=c0045305 arg=b69c2190 #1 ret=0 err=0 dur=34us flags=0
+      in : 00000000
+  45.5151 tid=2140 OPEN /dev/acomm fd=45
+  45.5152 tid=2140 /dev/acomm XM_ACOMM_MEM_BIND fd=45 req=c0285302 arg=b69c2150 #3 ret=0 err=0 dur=24us flags=0
+      in : 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 001e0200 00000000
+      out: 00000001 00000000 00000c0c 00000000 b5871e00 00000000 00000000 00000000 001e0200 00000000
+  51.2919 tid=2160 OPEN /dev/acomm fd=50
+  51.2926 tid=2160 /dev/acomm XM_ACOMM_MEM_ADD fd=50 req=40285300 arg=b40691d0 #3 ret=0 err=0 dur=60us flags=0
+      in : 00000001 00000000 000020f4 004c72d0 b341e000 00000000 00000000 00000000 b69d91d8 00000000
+  51.2927 tid=2160 /dev/acomm XM_ACOMM_MEM_BIND fd=43 req=c0285302 arg=b40691d0 #4 ret=0 err=0 dur=27us flags=0
+      in : 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 b69d91d8 00000000
+      out: 00000001 00000000 000020f4 00000000 b341e000 00000000 00000000 00000000 b69d91d8 00000000
+# /dev/acomm   OPEN                                 7 records
+# /dev/acomm   XM_ACOMM_MEM_ADD                     3 records
+# /dev/acomm   XM_ACOMM_MEM_BIND                    4 records
+# /dev/acomm   XM_ACOMM_MEM_STATUS                  1 records
+# /dev/acomm   XM_ACOMM_MEM_WAKEUP                  3 records
+# /dev/adec    OPEN                                 1 records
+# /dev/aenc    OPEN                                 1 records
+# /dev/ai      OPEN                                 1 records
+# /dev/ai      _IOW('Z',0x01,84)                    1 records
+# /dev/ai      _IOW('Z',0x06,8)                     1 records
+# /dev/ai      _IOW('Z',0x08,8)                     1 records
+# /dev/ai      _IOWR('Z',0x00,84)                   1 records
+# /dev/ai      _IOWR('Z',0x02,84)                   1 records
+# /dev/ai      _IOWR('Z',0x04,4)                    1 records
+# /dev/ai      _IOWR('Z',0x0a,16)                   1 records
+# /dev/ai      _IOWR('Z',0x0b,16)                   1 records
+# /dev/ai      _IOWR('Z',0x0f,12)                   2 records
+# /dev/ai      _IOWR('Z',0x12,4)                    1 records
+# /dev/ao      OPEN                                 1 records
+# /dev/ao      _IOWR('X',0x00,52)                   1 records
+# /dev/ao      _IOWR('X',0x01,52)                   1 records
+# /dev/ao      _IOWR('X',0x02,52)                   1 records
+# /dev/ao      _IOWR('X',0x04,4)                    1 records
+# /dev/ao      _IOWR('X',0x06,12)                   1 records
+# /dev/ao      _IOWR('X',0x07,8)                    1 records
+# /dev/ao      _IOWR('X',0x09,8)                    1 records
+# /dev/ao      _IOWR('X',0x0d,16)                   1 records

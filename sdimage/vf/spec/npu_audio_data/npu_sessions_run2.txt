@@ -1,0 +1,42 @@
+complete sessions: 200
+tid 2152: 2 sessions, sequence: INIT_CFG IMG_EXT_CFG INFERENCE WAIT_IRQ INFERENCE WAIT_IRQ STOP
+   WAIT_IRQ #1: median 14819 us, min 14771, max 14868
+   WAIT_IRQ #2: median 5 us, min 4, max 6
+   open->close: median 27.7 ms, min 26.4, max 29.0
+   arg values: [('IMG_EXT_CFG', '00405d3f'), ('INIT_CFG', '00e05cb4')]
+tid 2147: 39 sessions, sequence: INIT_CFG IMG_EXT_CFG INFERENCE WAIT_IRQ GET_DDR_PROTECT SET_DDR_PROTECT INFERENCE WAIT_IRQ SET_DDR_PROTECT INFERENCE WAIT_IRQ GET_DDR_PROTECT SET_DDR_PROTECT INFERENCE WAIT_IRQ SET_DDR_PROTECT INFERENCE WAIT_IRQ STOP
+   WAIT_IRQ #1: median 26010 us, min 24977, max 29150
+   WAIT_IRQ #2: median 209 us, min 132, max 2043
+   WAIT_IRQ #3: median 1640 us, min 1591, max 2940
+   WAIT_IRQ #4: median 404 us, min 6, max 742
+   WAIT_IRQ #5: median 9793 us, min 9728, max 11038
+   open->close: median 42.0 ms, min 40.2, max 47.9
+   open->next open: median 50.3 ms, min 47.0, max 75.3
+   arg values: [('GET_DDR_PROTECT', '008b72b6'), ('IMG_EXT_CFG', '00606d3f'), ('INIT_CFG', '80a372b6'), ('SET_DDR_PROTECT', '008b72b6')]
+tid 2147: 1 sessions, sequence: INIT_CFG IMG_EXT_CFG INFERENCE WAIT_IRQ GET_DDR_PROTECT SET_DDR_PROTECT SET_DDR_PROTECT GET_DDR_PROTECT SET_DDR_PROTECT SET_DDR_PROTECT STOP
+   WAIT_IRQ #1: median 25877 us, min 25877, max 25877
+   open->close: median 40.6 ms, min 40.6, max 40.6
+   arg values: [('GET_DDR_PROTECT', '008b72b6'), ('IMG_EXT_CFG', '00606d3f'), ('INIT_CFG', '80a372b6'), ('SET_DDR_PROTECT', '008b72b6')]
+tid 2147: 9 sessions, sequence: INIT_CFG IMG_EXT_CFG GET_DDR_PROTECT SET_DDR_PROTECT SET_DDR_PROTECT GET_DDR_PROTECT SET_DDR_PROTECT SET_DDR_PROTECT STOP
+   open->close: median 42.0 ms, min 40.6, max 43.0
+   open->next open: median 48.8 ms, min 47.3, max 49.5
+   arg values: [('GET_DDR_PROTECT', '008b72b6'), ('IMG_EXT_CFG', '00606d3f'), ('INIT_CFG', '80a372b6'), ('SET_DDR_PROTECT', '008b72b6')]
+tid 2147: 1 sessions, sequence: INIT_CFG IMG_EXT_CFG GET_DDR_PROTECT SET_DDR_PROTECT SET_DDR_PROTECT GET_DDR_PROTECT SET_DDR_PROTECT STOP
+   open->close: median 40.8 ms, min 40.8, max 40.8
+   arg values: [('GET_DDR_PROTECT', '008b72b6'), ('IMG_EXT_CFG', '00606d3f'), ('INIT_CFG', '80a372b6'), ('SET_DDR_PROTECT', '008b72b6')]
+tid 2147: 49 sessions, sequence: INIT_CFG IMG_EXT_CFG GET_DDR_PROTECT GET_DDR_PROTECT STOP
+   open->close: median 41.4 ms, min 40.2, max 42.8
+   open->next open: median 49.9 ms, min 46.7, max 77.3
+   arg values: [('GET_DDR_PROTECT', '008b72b6'), ('IMG_EXT_CFG', '00606d3f'), ('INIT_CFG', '80a372b6')]
+tid 2152: 2 sessions, sequence: INIT_CFG IMG_EXT_CFG STOP
+   open->close: median 27.1 ms, min 26.9, max 27.3
+   open->next open: median 3451.2 ms, min 3451.2, max 3451.2
+   arg values: [('IMG_EXT_CFG', '00405d3f'), ('INIT_CFG', '00e05cb4')]
+tid 2147: 1 sessions, sequence: INIT_CFG IMG_EXT_CFG GET_DDR_PROTECT STOP
+   open->close: median 43.4 ms, min 43.4, max 43.4
+   arg values: [('GET_DDR_PROTECT', '008b72b6'), ('IMG_EXT_CFG', '00606d3f'), ('INIT_CFG', '80a372b6')]
+tid 2147: 96 sessions, sequence: INIT_CFG IMG_EXT_CFG STOP
+   open->close: median 41.1 ms, min 40.2, max 44.2
+   open->next open: median 50.0 ms, min 46.8, max 76.4
+   arg values: [('IMG_EXT_CFG', '00606d3f'), ('INIT_CFG', '80a372b6')]
+overlaps between threads: 0

@@ -1,0 +1,36 @@
+# Buildroot 2024.05.3 configuration for the cctv-sd C runtime (uClibc-ng 1.0.48 + libgcc_s).
+# Only a toolchain is built (make toolchain); no target packages, no rootfs image.
+# build_libs.sh appends BR2_DL_DIR and BR2_UCLIBC_CONFIG (absolute paths) and runs olddefconfig.
+#
+# Target: the camera SoC (Cortex-A7, single core, NEON-VFPv4, hard-float EABI). The stock
+# libraries are ARM (not Thumb) code: every exported function address is even.
+BR2_arm=y
+BR2_cortex_a7=y
+BR2_ARM_EABIHF=y
+BR2_ARM_FPU_NEON_VFPV4=y
+BR2_ARM_INSTRUCTIONS_ARM=y
+# downloads: refuse anything without a hash in Buildroot's (GPG-verified) tree; upstream sites only
+BR2_DOWNLOAD_FORCE_CHECK_HASHES=y
+BR2_BACKUP_SITE=""
+# toolchain: GCC 12.x (the stock runtime came from gcc 12.2.0), binutils 2.41, 5.10 kernel headers
+# (the camera runs 5.10.130), uClibc-ng 1.0.48 with NPTL, thread_db, wide chars, locale, SSP
+BR2_TOOLCHAIN_BUILDROOT=y
+BR2_TOOLCHAIN_BUILDROOT_UCLIBC=y
+BR2_KERNEL_HEADERS_5_10=y
+BR2_BINUTILS_VERSION_2_41_X=y
+BR2_GCC_VERSION_12_X=y
+BR2_TOOLCHAIN_BUILDROOT_CXX=y
+BR2_TOOLCHAIN_BUILDROOT_WCHAR=y
+BR2_TOOLCHAIN_BUILDROOT_LOCALE=y
+BR2_PTHREADS_NATIVE=y
+BR2_PTHREAD_DEBUG=y
+BR2_TOOLCHAIN_BUILDROOT_USE_SSP=y
+# BR2_UCLIBC_INSTALL_UTILS is not set
+# (no BR2_TARGET_OPTIMIZATION: in this Buildroot it goes into the toolchain wrapper, i.e. into
+#  uClibc, and not into GCC's own target libraries; build_libs.sh adds -mno-unaligned-access to
+#  GCC's target libraries only, see there)
+# nothing for a target system
+BR2_INIT_NONE=y
+BR2_SYSTEM_BIN_SH_NONE=y
+# BR2_PACKAGE_BUSYBOX is not set
+# BR2_TARGET_ROOTFS_TAR is not set

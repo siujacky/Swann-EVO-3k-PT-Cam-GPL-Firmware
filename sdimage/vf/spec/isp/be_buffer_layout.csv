@@ -1,0 +1,17 @@
+window/offset,hw_addr,be_offset,length,evidence
+win0,0x30101110,0x0000,0xe4,hal_isp_alg_get_be_ctrl_args 0x800
+win1,0x30102000,0x00e4,0x490,ditto
+win2,0x3010334c,0x08c0,0xbf0,ditto
+win3,0x30104444,0x14b0,0x14,ditto
+win4,0x30106000,0x14c4,0xf8,ditto
+win5,0x30107000,0x15bc,0xb8,ditto
+win6,0x30108000,0x1674,0xe4,ditto
+0x0574..0x08bf,,,,not DMA-ed by the kernel (no window covers it) [hal_isp_alg_get_be_ctrl_args]
+"0x0e7c, 0x0e8c, 0x0e90",,,,kernel ORs bit0 / sets bits 8..11 of 0xe7c and writes width-1 / height-1 into bits 0..13 of 0xe8c / 0xe90 every get_be_ctrl_args [hal_isp_alg_get_be_ctrl_args 0x81c..0x870]
+"0x038c, 0x0390",,,,"kernel writes four 16-bit gains here at frame start from the delay-matched queued sync block s (0x38c = s[0x814]<<16 | s[0x818]; 0x390 = s[0x820]<<16 | s[0x81c]) into the slot about to be DMA-ed, then flushes it [hal_isp_sync_be_config 0xf10 via drv_isp_sync_route 0x56fc (adapter table at .bss+0x148)]"
+0x1858 (64 B),,,,"statistics attribute: +8 u16 zone rows, +10 u16 zone cols, +0x10 46 B grid info (copied to the stat buffer) [hal_isp_stt_get_be_attr_addr 0x2c, hal_isp_stt_set_be_attr 0x148]"
+0x1898 (u32),,,,sync block valid flag (must be non-zero) [hal_isp_sync_get_sync_args 0xf60]
+0x189c (2064 B),,,,"xmedia_sensor_regs_info: +0 bus type (0 = I2C), +4 i2c dev, +8 u8 cfg_to_valid_delay_max, +12 u32 reg_num (<= 64), +16 32-byte i2c_data[] {update, u8 delay_frame_num, cfg_pos, dev_addr, reg_addr, addr_bytes, data, data_bytes}; the kernel carries update flags over to the next slot [hal_isp_sync_get_sync_args, drv_isp_sync_config_sensor 0x5404, hal_isp_alg_inherit_be_sync_cfg 0xb3c]"
+"0x2124 (u32), 0x2128 (u16[257])",,,,"257-entry 12-bit LUT (most likely the gamma curve resampled from the 1025-node table): when 0x2124 != 0 the kernel sets bit31 of reg 0x30103328 and writes the 257 values one by one through 0x30103328 (index | 0x720000) / 0x3010332c (bits 0..11), then sets bit16 of 0x30103324; when 0 it clears bit31 (LUT off) [hal_isp_alg_update_be_ctrl_args 0xd2c]"
+"0x20ac, 0x20b0, 0x20b4, 0x20b8",,,,sync block +0x814/+0x818/+0x81c/+0x820: the four 16-bit gains the kernel copies into 0x38c/0x390 in step with the sensor registers [hal_isp_sync_be_config]
+0x1898 + 0x830,,,,end of the 2096-byte sync block the kernel memcpys each frame [hal_isp_sync_get_sync_args (memcpy 0x830)]

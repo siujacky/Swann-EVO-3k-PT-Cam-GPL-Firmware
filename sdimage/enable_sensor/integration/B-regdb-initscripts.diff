@@ -1,0 +1,22 @@
+# sdimage/regdb/tests/initscripts/run.sh: against the file with sha256 8279cca797a79a3fbe2d9b8072886d3b1b8f7dbba54a6d6bb2dd9319f5cb00e6
+--- a/sdimage/regdb/tests/initscripts/run.sh
++++ b/sdimage/regdb/tests/initscripts/run.sh
+@@ -440,7 +440,17 @@
+           "bash-shebang|1s@^#!/bin/sh\$@#!/bin/bash@"; do
+   IFS='|' read -r name expr <<< "$mm"
+   sed "$expr" "$OVL/etc/init.d/S97media" > "$T/S97media-$name"
+-  cmp -s "$T/S97media-$name" "$OVL/etc/init.d/S97media" && { fail "mutation S97media-$name changed nothing"; continue; }
++  if cmp -s "$T/S97media-$name" "$OVL/etc/init.d/S97media"; then
++    # sensor mutations of the vendor line: nothing to change once S97media runs ours (enable_sensor
++    # diff B) or no sensor step at all (diff A)
++    na=""
++    case $name in
++      sensor-wrong-cwd) grep -q '^ *cd /mnt/app && ./enable_sensor$' "$OVL/etc/init.d/S97media" || na="it does not run the vendor tool" ;;
++      sensor-*) grep -q 'enable_sensor$' "$OVL/etc/init.d/S97media" || na="it has no sensor step" ;;
++    esac
++    [ -n "$na" ] && { echo "   (mutation S97media-$name: not applicable, $na)"; continue; }
++    fail "mutation S97media-$name changed nothing"; continue
++  fi
+   media_run "$T/media-$name" "$T/S97media-$name"
+   if S12_MEDIA_NO_ENABLE_SENSOR=0 media_verdict "$T/media-$name" >/dev/null; then fail "mutation S97media-$name NOT caught"
+   else pass "mutation S97media-$name is caught"; fi

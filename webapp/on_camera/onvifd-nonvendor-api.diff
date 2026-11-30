@@ -1,0 +1,1188 @@
+--- a/sdimage/onvif/onvifd.c	2026-11-29 18:25:37.716897661 -0600
++++ b/sdimage/onvif/onvifd.c	2026-11-29 18:25:37.764897661 -0600
+@@ -57,10 +57,12 @@
+ #include <sys/ioctl.h>
+ #include <sys/socket.h>
+ #include <sys/stat.h>
++#include <sys/wait.h>
+ #include <sys/time.h>
+ #include <time.h>
+ #include <unistd.h>
+ #include <linux/watchdog.h>
++#include <sys/mman.h>                                   /* (VFR1 snapshot ring) */
+ 
+ #include "cctv_auth.h"
+ #include "cctv_crypto.h"
+@@ -68,6 +70,7 @@
+ #include "dnscap_min.h"
+ #include "gpio_min.h"
+ #include "mdns_min.h"
++#include "vf_rules.h"
+ #include "wpactl_min.h"
+ #include "web_assets.h"
+ 
+@@ -693,7 +696,7 @@
+ 
+ static unsigned speed_period(double v) {               /* step period in us; driver minimum 500 */
+     v = fabs(v);
+-    if (v > 1) v = 1;
++    if (!(v <= 1)) v = 1;                               /* (also not-a-number) */
+     return 500u + (unsigned)((1.0 - v) * 3500.0);
+ }
+ 
+@@ -717,7 +720,7 @@
+ }
+ 
+ static void axis_absolute(struct axis *a, double norm, double speed) {
+-    if (!axis_read(a)) return;
++    if (!isfinite(norm) || !axis_read(a)) return;
+     if (norm < -1) norm = -1;
+     if (norm > 1) norm = 1;
+     if (*a->invert) norm = -norm;
+@@ -727,12 +730,15 @@
+ }
+ 
+ static void axis_relative(struct axis *a, double delta, double speed) {
+-    if (!axis_read(a)) return;
++    if (!isfinite(delta) || !axis_read(a)) return;
++    if (delta < -2) delta = -2;                          /* 2 = end to end: more is never meant */
++    if (delta > 2) delta = 2;
+     long lo, hi;
+     axis_range(a, &lo, &hi);
+     long steps = (long)(delta * (double)(hi - lo) / 2.0);
+     if (*a->invert) steps = -steps;
+-    axis_goto_steps(a, a->pos + steps, speed_period(speed));
++    long long to = (long long)a->pos + steps;            /* (long has 32 bits on the camera) */
++    axis_goto_steps(a, to < lo ? lo : to > hi ? hi : (long)to, speed_period(speed));
+ }
+ 
+ static double axis_norm(struct axis *a) {
+@@ -1597,13 +1603,15 @@
+     }
+ }
+ 
++static int vf_snap_available(void) { return access("/run/vf/ring/snap.jpg", R_OK) == 0; }
++
+ static void media_response(const char *A, const char *body, const char *ip, struct buf *b, int *status) {
+     if (!strcmp(A, "GetServiceCapabilities")) {
+-        bprintf(b, "<trt:GetServiceCapabilitiesResponse><trt:Capabilities SnapshotUri=\"false\" Rotation=\"false\""
++        bprintf(b, "<trt:GetServiceCapabilitiesResponse><trt:Capabilities SnapshotUri=\"%s\" Rotation=\"false\""
+                    " VideoSourceMode=\"false\" OSD=\"false\"><trt:ProfileCapabilities MaximumNumberOfProfiles=\"2\"/>"
+                    "<trt:StreamingCapabilities RTPMulticast=\"false\" RTP_TCP=\"true\" RTP_RTSP_TCP=\"true\""
+                    " NonAggregateControl=\"false\" NoRTSPStreaming=\"false\"/></trt:Capabilities>"
+-                   "</trt:GetServiceCapabilitiesResponse>");
++                   "</trt:GetServiceCapabilitiesResponse>", vf_snap_available() ? "true" : "false");
+     } else if (!strcmp(A, "GetVideoSources")) {
+         bprintf(b, "<trt:GetVideoSourcesResponse><trt:VideoSources token=\"VideoSource_1\"><tt:Framerate>%d</tt:Framerate>"
+                    "<tt:Resolution><tt:Width>%d</tt:Width><tt:Height>%d</tt:Height></tt:Resolution></trt:VideoSources>"
+@@ -1663,6 +1671,10 @@
+         bprintf(b, "<trt:GetCompatibleVideoEncoderConfigurationsResponse>");
+         vec_xml(b, "trt:Configurations", profile_index(body));
+         bprintf(b, "</trt:GetCompatibleVideoEncoderConfigurationsResponse>");
++    } else if (!strcmp(A, "GetSnapshotUri") && vf_snap_available()) {   /* (else: action not supported) */
++        bprintf(b, "<trt:GetSnapshotUriResponse><trt:MediaUri><tt:Uri>http://%s:%d/api/snapshot.jpg</tt:Uri>"
++                   "<tt:InvalidAfterConnect>false</tt:InvalidAfterConnect><tt:InvalidAfterReboot>false</tt:InvalidAfterReboot>"
++                   "<tt:Timeout>PT0S</tt:Timeout></trt:MediaUri></trt:GetSnapshotUriResponse>", ip, http_port);
+     } else {
+         *status = -1;
+     }
+@@ -1916,10 +1928,12 @@
+  * (tests/http_stall: before this, one client that never read the page stopped the server). */
+ #define HTTP_READ_MAX_MS 5000
+ #define HTTP_SEND_MAX_MS 6000
++static long http_send_ms = HTTP_SEND_MAX_MS;             /* shorter while a snapshot is sent */
+ static void send_all(int fd, const char *p, size_t n) {
+-    ms_t until = now_ms() + HTTP_SEND_MAX_MS;
++    ms_t until = now_ms() + http_send_ms;
+     while (n) {
+-        ssize_t w = send(fd, p, n, MSG_NOSIGNAL);
++        /* in pieces: one send() of it all would wait as long as a trickling reader takes */
++        ssize_t w = send(fd, p, n < 16384 ? n : 16384, MSG_NOSIGNAL);
+         if (w <= 0) return;                                  /* error, or 2 s without progress */
+         p += w;
+         n -= (size_t)w;
+@@ -2282,7 +2296,7 @@
+                      status == 401 ? "401 Unauthorized" : status == 403 ? "403 Forbidden" :
+                      status == 404 ? "404 Not Found" : status == 405 ? "405 Method Not Allowed" :
+                      status == 409 ? "409 Conflict" :
+-                     status == 429 ? "429 Too Many Requests" : "500 Internal Server Error";
++                     status == 429 ? "429 Too Many Requests" : status == 503 ? "503 Service Unavailable" : "500 Internal Server Error";
+     char head[1024];
+     int hl = snprintf(head, sizeof head, "HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\n"
+                       "Connection: close\r\nCache-Control: no-store\r\nX-Frame-Options: DENY\r\n"
+@@ -2928,6 +2942,7 @@
+             logmsg("video down for 10 min - letting the hardware watchdog restart the camera");
+         }
+     }
++    if (access("/run/cam-rawcap.pid", F_OK) == 0) { rtsp_down_since = 0; wdt_starving = 0; }
+     if (!wdt_starving && now - wdt_last_kick >= WDT_KICK_MS) {
+         ioctl(wdt_fd, WDIOC_KEEPALIVE, 0);
+         wdt_last_kick = now;
+@@ -3041,6 +3056,15 @@
+ }
+ 
+ /* ------------------------------------------------------------------ JSON */
++#define MEDIAD_OFF_PATH "/run/cctv-mediad.off"
++static int mediad_conf_enabled(void) {                  /* camera.conf mediad=0: off (S99mediad reads it the same way) */
++    char v[8];
++    return !(conf_get_str("mediad", v, sizeof v) && !strcmp(v, "0"));
++}
++static int mediad_enabled(void) {
++    return access(MEDIAD_OFF_PATH, F_OK) != 0 && mediad_conf_enabled();
++}
++
+ static void config_json(struct buf *b) {
+     static const char *keys[] = { "tz", "net_mode", "ip", "mask", "gw", "dns", "ntp" };
+     char v[96];
+@@ -3074,7 +3098,7 @@
+     json_str(b, cfg_nvr_ip);
+     bprintf(b, ",\"managed_since\":");
+     json_str(b, cfg_managed_since);
+-    bprintf(b, ",\"ptz_calibrate\":\"%s\",\"firmware\":\"" FIRMWARE "\"}", cal_mode);
++    bprintf(b, ",\"mediad\":%d,\"ptz_calibrate\":\"%s\",\"firmware\":\"" FIRMWARE "\"}", mediad_enabled(), cal_mode);
+ }
+ 
+ /* --------------------------------------------------------- SSH (maintenance) */
+@@ -3681,6 +3705,7 @@
+ 
+ /* -------------------------------------------------------- settings changes */
+ static int ssh_auto_off;                                /* clear_auth turned SSH off (for the reply) */
++static void media_secret_rotate(void);
+ static const char *TZ_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789<>+-,./:";
+ 
+ /* apply camera settings from a form body; shared by POST /api/config and /api/setup.
+@@ -3725,6 +3750,23 @@
+     if (form_get(f, "pan_invert", v, sizeof v) == 1) { cfg_pan_invert = atoi(v) != 0; conf_persist("pan_invert", cfg_pan_invert ? "1" : "0"); }
+     if (form_get(f, "tilt_invert", v, sizeof v) == 1) { cfg_tilt_invert = atoi(v) != 0; conf_persist("tilt_invert", cfg_tilt_invert ? "1" : "0"); }
+     if (form_get(f, "led", v, sizeof v) == 1) { cfg_led = atoi(v) != 0; conf_persist("led", cfg_led ? "1" : "0"); }
++    if ((r = form_get(f, "mediad", v, sizeof v)) != 0) {      /* live video / sound / talk in the browser */
++        if (r < 0 || (strcmp(v, "0") && strcmp(v, "1"))) { snprintf(err, en, "mediad: 0 or 1"); return -1; }
++        int want = v[0] == '1';
++        if (!want) {
++            int ofd = open(MEDIAD_OFF_PATH, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
++            if (ofd >= 0) close(ofd);                        /* off in RAM right away, even if flash is read-only */
++        }
++        conf_persist("mediad", want ? NULL : "0");           /* on = the default: no line. cctv-mediad reads */
++        persist_sync();                                      /* it every second and ends, S99mediad waits */
++        if (mediad_conf_enabled() != want) {
++            snprintf(err, en, want ? "could not save mediad=1 to flash"
++                                   : "stopped for now, but could not save mediad=0 to flash");
++            return -2;
++        }
++        if (want) unlink(MEDIAD_OFF_PATH);
++        logmsg("live media in the browser %s", want ? "on" : "off");
++    }
+     if ((r = form_get(f, "ptz_calibrate", v, sizeof v)) != 0) {   /* who calibrates pan/tilt at boot */
+         if (r < 0 || (strcmp(v, "auto") && strcmp(v, "app") && strcmp(v, "off"))) {
+             snprintf(err, en, "ptz_calibrate: auto, app or off");
+@@ -3774,6 +3816,7 @@
+         /* the API is open to the LAN from this request on: dropbear goes now, before the reply -
+          * not at S95ssh's next pass, when a stranger's password + key could already be in place */
+         int stopped = ssh_stop_now();
++        media_secret_rotate();
+         if (was_on || stopped) logmsg("login password removed - SSH turned off%s", stopped ? " (dropbear stopped)" : "");
+     }
+     if ((r = form_get(f, "admin_pass", v, sizeof v)) != 0 && v[0]) {
+@@ -3792,6 +3835,7 @@
+         conf_persist("admin_user", u);
+         conf_persist("admin_pass", v);
+         chmod(CONF_PATH, 0600);
++        media_secret_rotate();
+     }
+     return 0;
+ }
+@@ -3801,7 +3845,7 @@
+     static const char *ok[] = { "tracking", "highlight", "tz", "pan_invert", "tilt_invert", "home", "internet", "label",
+                                 "name", "led", "net_mode", "ip", "mask", "gw", "dns", "ntp", "admin_user",
+                                 "admin_pass", "pan_range", "tilt_range", "ssh", "ptz_calibrate",
+-                                "managed", "nvr_host", "nvr_ip", "managed_since" };
++                                "managed", "nvr_host", "nvr_ip", "managed_since", "mediad" };
+     for (size_t i = 0; i < sizeof ok / sizeof *ok; i++) if (!strcmp(k, ok[i])) return 1;
+     return !strncmp(k, "preset", 6) && k[6] >= '1' && k[6] <= '8' && !k[7];
+ }
+@@ -3925,7 +3969,15 @@
+     int quoted = ssid_hex[0] == '"';
+     int psk_ok = strlen(psk) == 64 && strspn(psk, "0123456789abcdefABCDEF") == 64;
+     int open_net = !strcmp(keymgmt, "NONE");
+-    for (int i = 0; i < nkv; i++) bprintf(&conf, "%s=%s\n", kv[i].k, kv[i].v);
++    int media_off = !mediad_enabled();                          /* live media off: only its switch turns it on */
++    for (int i = 0; i < nkv; i++)
++        if (!media_off || strcmp(kv[i].k, "mediad")) bprintf(&conf, "%s=%s\n", kv[i].k, kv[i].v);
++    if (media_off) bprintf(&conf, "mediad=0\n");
++    static const char *hand[] = { "media", "web_origin" };      /* set by hand only, in no backup: the media stack that */
++    for (size_t i = 0; i < sizeof hand / sizeof *hand; i++) {   /* boots and the HTTPS proxy stay as they are */
++        char hv[128];
++        if (conf_get_str(hand[i], hv, sizeof hv) && printable_ascii(hv, 1)) bprintf(&conf, "%s=%s\n", hand[i], hv);
++    }
+     n = nkv + (ssh_val >= 0);                                   /* settings restored (each key once) */
+     if (!n && !hex_ok && !quoted) { snprintf(err, en, "not a cctv-sd settings backup"); free(conf.p); free(keys.p); return -1; }
+     /* SSH (a root shell): never from the setup hotspot (open to anyone nearby), only with a login,
+@@ -4230,6 +4282,686 @@
+     free(out.p);
+ }
+ 
++/* ------------------------------------------------- which browsers may call */
++/* A web page of another site must not reach the camera through a browser on the LAN. Two ways in:
++ *  - its own requests (cross-site): GETs give it nothing (no CORS header); a POST to /api needs X-CCTV-Request,
++ *    which its browser asks for first (and is refused); SOAP has no such header, so the Origin decides;
++ *  - DNS rebinding: its own name now points to the camera, so its requests are same-origin - but they arrive
++ *    under that name. An IPv4 address, "localhost" or any other name without a dot (not in public DNS),
++ *    <name>.local (mDNS) and the owner's web_origin (camera.conf, hand edit only: an HTTPS proxy) cannot be it.
++ * Programs (NVRs, Home Assistant, the fall sensor) send no Origin: their POSTs are never refused here,
++ * whatever name they use. Same rule as cctv-mediad's own_host / origin_allowed. */
++static int own_host(const char *h) {
++    struct in_addr a;
++    char self[48], wo[128];
++    size_t n = strlen(h);
++    if (!n || strspn(h, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_") != n) return 0;
++    if (inet_pton(AF_INET, h, &a) == 1 || !strchr(h, '.')) return 1;
++    snprintf(self, sizeof self, "%s.local", cam_name());
++    if (!strcasecmp(h, self)) return 1;
++    conf_get_str("web_origin", wo, sizeof wo);
++    const char *p = strstr(wo, "://");
++    return p && !strncasecmp(p + 3, h, n) && (!p[3 + n] || p[3 + n] == ':');
++}
++
++/* host: the Host header without its port ("" = none), origin: the Origin header ("" = none) */
++static int browser_allowed(int get, int is_api, const char *host, const char *origin) {
++    char wo[128];
++    size_t n = strlen(host);
++    if (get) return !n || own_host(host);                /* a browser always sends Host */
++    if (!origin[0]) return 1;                            /* a program: browsers send Origin with every POST */
++    if (!own_host(host)) return 0;
++    if (!strcasecmp(origin, "null")) return is_api;      /* (some browsers, because of our no-referrer policy) */
++    if (conf_get_str("web_origin", wo, sizeof wo) && !strcasecmp(origin, wo)) return 1;
++    size_t slen = !strncasecmp(origin, "http://", 7) ? 7 : !strncasecmp(origin, "https://", 8) ? 8 : 0;
++    if (!slen || strncasecmp(origin + slen, host, n)) return 0;
++    const char *port = origin + slen + n;
++    return !*port || (*port == ':' && port[1] && strspn(port + 1, "0123456789") == strlen(port + 1));
++}
++
++/* POST /api/config answers ok only for settings that exist: a privacy switch must not be a silent no-op */
++static int config_keys_known(const char *f, char *err, size_t en) {
++    static const char *ok[] = { "name", "tz", "tracking", "highlight", "label", "pan_invert", "tilt_invert", "led", "mediad",
++                                "ptz_calibrate", "net_mode", "ip", "mask", "gw", "dns", "ntp", "internet", "clear_auth",
++                                "admin_user", "admin_pass" };
++    for (const char *p = f; *p; p += strspn(p, "&")) {
++        size_t l = strcspn(p, "&"), kl = strcspn(p, "=&"), i = 0;
++        while (i < sizeof ok / sizeof *ok && (strlen(ok[i]) != kl || memcmp(ok[i], p, kl))) i++;
++        if (kl && i == sizeof ok / sizeof *ok) {
++            snprintf(err, en, "unknown setting: %.*s", (int)(kl < 32 ? kl : 32), p);
++            return 0;
++        }
++        p += l;
++    }
++    return 1;
++}
++
++/* ------------------------------------------------- non-vendor web/media API */
++#define MEDIA_SECRET_PATH "/run/cctv-media.secret"
++#define MEDIA_WS_PORT     8081
++#define MEDIA_TOKEN_S     60
++#define VF_SNAP_RING      "/run/vf/ring/snap.jpg"
++#define VF_PERSIST_CONF   PERSIST "/vf.conf"
++#define VF_LIVE_CONF      "/run/vf/capture.conf"
++
++static uint8_t media_secret[32];
++static int     media_secret_ok = 0;
++
++/* A new secret for cctv-mediad: when the password is set or removed (it then ends every session). */
++static void media_secret_rotate(void) {
++    media_secret_ok = 0;
++    if (random_bytes(media_secret, sizeof media_secret) != 0) return;
++    unlink(MEDIA_SECRET_PATH ".tmp");
++    int fd = open(MEDIA_SECRET_PATH ".tmp", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
++    if (fd < 0) return;
++    ssize_t w = write(fd, media_secret, sizeof media_secret);
++    close(fd);
++    if (w == (ssize_t)sizeof media_secret && rename(MEDIA_SECRET_PATH ".tmp", MEDIA_SECRET_PATH) == 0) media_secret_ok = 1;
++    else unlink(MEDIA_SECRET_PATH ".tmp");
++}
++
++/* onvifd start: keep this boot's secret (/run is RAM), so a restarted onvifd ends nobody's live view */
++static void media_secret_init(void) {
++    adopt_auth_hook = media_secret_rotate;
++    struct stat st;
++    int fd = open(MEDIA_SECRET_PATH, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
++    if (fd >= 0 && fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == geteuid() && !(st.st_mode & 077) &&
++        st.st_size == (off_t)sizeof media_secret && read(fd, media_secret, sizeof media_secret) == (ssize_t)sizeof media_secret)
++        media_secret_ok = 1;
++    if (fd >= 0) close(fd);
++    if (!media_secret_ok) media_secret_rotate();
++}
++
++/* one token: "<purpose>.<expiry>.<nonce>.<HMAC-SHA1(secret, the part before)>" - for one purpose, 60 s on the
++ * monotonic clock (setting the clock cannot revive it), and cctv-mediad accepts its nonce once */
++static void media_token(struct buf *b, char purpose) {
++    char t[96], hex[41];
++    uint8_t mac[20], rnd[8];
++    if (random_bytes(rnd, sizeof rnd) != 0) return;
++    hex_encode(rnd, sizeof rnd, hex);
++    snprintf(t, sizeof t, "%c.%lld.%.16s", purpose, (long long)(now_ms() / 1000 + MEDIA_TOKEN_S), hex);
++    hmac_sha1(media_secret, sizeof media_secret, t, strlen(t), mac);
++    hex_encode(mac, sizeof mac, hex);
++    bprintf(b, "%s.%s", t, hex);
++}
++
++static void media_token_json(struct buf *b) {
++    int on = mediad_enabled() && !in_setup();
++    if (on && !media_secret_ok) media_secret_rotate();
++    on = on && media_secret_ok;
++    bprintf(b, "{\"ok\":true,\"ws_port\":%d,\"enabled\":%s,\"mediad_running\":%s,\"auth_required\":%s,\"tokens\":{\"video\":\"",
++            MEDIA_WS_PORT, mediad_enabled() ? "true" : "false", proc_running("cctv-mediad") ? "true" : "false",
++            cfg_pass[0] ? "true" : "false");
++    if (on) media_token(b, 'v');
++    bprintf(b, "\",\"audio\":\"");
++    if (on) media_token(b, 'a');
++    bprintf(b, "\",\"talk\":\"");
++    if (on) media_token(b, 't');                         /* talkback allowed without password for now */
++    bprintf(b, "\"}}");
++}
++
++static void ptz_presets_json(struct buf *b) {
++    axis_read(&g_pan);
++    axis_read(&g_tilt);
++    bprintf(b, "{\"ok\":true,\"pan\":%.3f,\"tilt\":%.3f,\"home\":[%.3f,%.3f],\"presets\":[",
++            axis_norm(&g_pan), axis_norm(&g_tilt), home_pos[0], home_pos[1]);
++    int n = 0;
++    for (int i = 0; i < NPRESETS; i++) {
++        if (!preset_used[i]) continue;
++        bprintf(b, "%s{\"token\":%d,\"name\":\"Preset %d\",\"pan\":%.3f,\"tilt\":%.3f}",
++                n++ ? "," : "", i + 1, i + 1, presets[i][0], presets[i][1]);
++    }
++    bprintf(b, "]}");
++}
++
++/* Read newest committed JPEG frame from VFR1 ring (/run/vf/ring/snap.jpg, sdimage/vf/include/vf_ring.h).
++ * This server has one thread, which feeds the hardware watchdog: a picture is at most SNAP_MAX, there are at most
++ * 5 a second, its reply gets 1.5 s instead of 6, and after a client that needed more than 1 s snapshots pause for
++ * 5 s (a released pan arrow or the fall sensor must not wait behind a slow picture poller).
++ * A picture over 5 s old, or of a writer without a heartbeat for 3 s (VF_RING_STALE_MS), is not sent: a capture that
++ * died or hangs leaves the ring behind, and an old picture of the room must not pass for the present. */
++#define SNAP_MAX     (256u << 10)
++#define SNAP_SEND_MS 1500
++#define SNAP_GAP_MS  200
++#define SNAP_REST_MS 5000
++#define SNAP_OLD_MS  5000
++#define SNAP_DEAD_MS 3000
++static void send_vf_snapshot(int fd) {
++    static ms_t next_at;
++    ms_t t0 = now_ms();
++    int rfd = open(VF_SNAP_RING, O_RDONLY | O_CLOEXEC);
++    if (rfd < 0) { json_err(fd, 503, "no hardware snapshot available (enable jpeg.fps on vf stack)"); return; }
++    if (t0 < next_at) { close(rfd); json_err(fd, 503, "too many snapshots - try again in a moment"); return; }
++    next_at = t0 + SNAP_GAP_MS;
++    struct stat st;
++    if (fstat(rfd, &st) != 0 || st.st_size < 4096 || st.st_size > (8 << 20)) {
++        close(rfd);
++        json_err(fd, 503, "snapshot ring not ready");
++        return;
++    }
++    uint8_t *m = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_SHARED, rfd, 0);
++    close(rfd);
++    if (m == MAP_FAILED) { json_err(fd, 503, "cannot map snapshot ring"); return; }
++
++    uint32_t magic, abi_maj, hdr_sz, slot_sz, nslots, data_off, data_cap, kind, state, head_seq, beat;
++    uint16_t maj16;
++    memcpy(&magic,    m + 0,  4);
++    memcpy(&maj16,    m + 4,  2); abi_maj = maj16;
++    memcpy(&hdr_sz,   m + 8,  4);
++    memcpy(&slot_sz,  m + 12, 4);
++    memcpy(&nslots,   m + 16, 4);
++    memcpy(&data_off, m + 20, 4);
++    memcpy(&data_cap, m + 24, 4);
++    memcpy(&kind,     m + 32, 4);
++    memcpy(&state,    m + 96, 4);
++    memcpy(&head_seq, m + 100, 4);
++    memcpy(&beat,     m + 116, 4);
++
++    if (magic != 0x31524656u || abi_maj != 1u || hdr_sz != 4096u || slot_sz != 64u ||
++        kind != 2u || state != 1u || head_seq == 0u || nslots < 8u || nslots > 4096u ||
++        (nslots & (nslots - 1u)) != 0u || (uint64_t)data_off + data_cap > (uint64_t)st.st_size ||
++        (uint64_t)hdr_sz + (uint64_t)nslots * slot_sz > data_off) {
++        munmap(m, (size_t)st.st_size);
++        json_err(fd, 503, "snapshot ring empty or incompatible");
++        return;
++    }
++
++    const uint8_t *slot = m + hdr_sz + (size_t)(head_seq & (nslots - 1u)) * slot_sz;
++    uint32_t sseq1, soff, slen, sseq2;
++    uint64_t taken_us;
++    memcpy(&sseq1, slot + 0, 4);
++    __sync_synchronize();
++    memcpy(&soff, slot + 8, 4);
++    memcpy(&slen, slot + 12, 4);
++    memcpy(&taken_us, slot + 32, 8);
++    if (sseq1 != head_seq || slen < 4u || slen > SNAP_MAX || (uint64_t)soff + slen > data_cap) {
++        munmap(m, (size_t)st.st_size);
++        json_err(fd, 503, "snapshot frame unavailable");
++        return;
++    }
++    uint8_t *jpg = malloc(slen);
++    if (!jpg) { munmap(m, (size_t)st.st_size); json_err(fd, 503, "out of memory"); return; }
++    memcpy(jpg, m + data_off + soff, slen);
++    __sync_synchronize();
++    memcpy(&sseq2, slot + 0, 4);
++    munmap(m, (size_t)st.st_size);
++
++    if (sseq2 != head_seq || jpg[0] != 0xff || jpg[1] != 0xd8 || jpg[2] != 0xff) {
++        free(jpg);
++        json_err(fd, 503, "snapshot overwritten during read - retry");
++        return;
++    }
++    ms_t now = now_ms();
++    if ((int32_t)((uint32_t)now - beat) > SNAP_DEAD_MS || now - (ms_t)(taken_us / 1000) > SNAP_OLD_MS) {
++        free(jpg);
++        json_err(fd, 503, "no current snapshot: the newest one is old (is the capture running?)");
++        return;
++    }
++    struct timeval tv = { 0, 500000 };
++    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
++    http_send_ms = SNAP_SEND_MS;
++    http_send(fd, 200, "image/jpeg", "X-Content-Type-Options: nosniff\r\n", (const char *)jpg, slen);
++    http_send_ms = HTTP_SEND_MAX_MS;
++    free(jpg);
++    if (now_ms() - t0 > 1000) next_at = now_ms() + SNAP_REST_MS;
++}
++
++static int vf_hexval(int c) {
++    if (c >= '0' && c <= '9') return c - '0';
++    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
++    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
++    return -1;
++}
++
++static int vf_urldec(const char *s, size_t n, char *out, size_t on) {
++    size_t j = 0;
++    for (size_t i = 0; i < n; i++) {
++        int ch = (unsigned char)s[i];
++        if (ch == '+') ch = ' ';
++        else if (ch == '%') {
++            if (i + 2 >= n) return -1;
++            int hi = vf_hexval((unsigned char)s[i + 1]), lo = vf_hexval((unsigned char)s[i + 2]);
++            if (hi < 0 || lo < 0) return -1;
++            ch = (hi << 4) | lo;
++            i += 2;
++        }
++        if (ch < 0x20 || ch > 0x7e || j + 1 >= on) return -1;
++        out[j++] = (char)ch;
++    }
++    out[j] = 0;
++    return (int)j;
++}
++
++/* The settings registry of the vf stack (VF_RULES: vf_rules.h, generated from vf_ctl.h's VF_KEYS). */
++#define VF_NRULES ((int)(sizeof VF_RULES / sizeof *VF_RULES))
++#define VF_VAL_MAX 48
++
++static int vf_rule(const char *k) {
++    for (int i = 0; i < VF_NRULES; i++) if (!strcmp(VF_RULES[i].key, k)) return i;
++    return -1;
++}
++
++static int vf_val_ok(int i, const char *v) {             /* exactly vf_ctl.h's vf_key_check */
++    const struct vf_rule *r = &VF_RULES[i];
++    size_t vl = strlen(v);
++    if (r->type == 'e') {
++        for (const char *c = r->choices; c && *c;) {
++            const char *bar = strchr(c, '|');
++            size_t cl = bar ? (size_t)(bar - c) : strlen(c);
++            if (cl == vl && !memcmp(c, v, vl)) return 1;
++            c = bar ? bar + 1 : NULL;
++        }
++        return 0;
++    }
++    if (r->type == 's')
++        return vl <= (size_t)r->hi &&
++               strspn(v, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._:#()-") == vl;
++    char *e = NULL;
++    if (!vl || vl > 11 || v[0] == '+' || v[0] == ' ') return 0;
++    long x = strtol(v, &e, 10);
++    return !*e && x >= r->lo && x <= r->hi;
++}
++
++/* a whole vf.conf / capture.conf (malloc'd, "" when there is none), NULL if it cannot be read or is not one */
++static char *vf_read_conf(const char *path) {
++    size_t cap = 16 * 1024, n = 0;
++    char *t = malloc(cap);
++    int fd = t ? open(path, O_RDONLY | O_CLOEXEC) : -1;
++    if (t && fd < 0) {
++        if (errno == ENOENT) { t[0] = 0; return t; }
++        free(t);
++        return NULL;
++    }
++    ssize_t r = 1;
++    while (t && r > 0 && n < cap) {
++        r = read(fd, t + n, cap - n);
++        if (r > 0) n += (size_t)r;
++    }
++    if (fd >= 0) close(fd);
++    if (!t || r < 0 || n >= cap || memchr(t, 0, n)) { free(t); return NULL; }   /* (never rewrite half a file) */
++    t[n] = 0;
++    return t;
++}
++
++/* one line of such a file: its rule (-1: a comment, an unknown key, an invalid value) and value */
++static int vf_line(const char *ln, size_t l, char val[VF_VAL_MAX + 1]) {
++    char k[40];
++    const char *eq = memchr(ln, '=', l);
++    while (l && ln[l - 1] == '\r') l--;
++    size_t kl = eq ? (size_t)(eq - ln) : 0, vl = eq ? l - kl - 1 : 0;
++    if (!eq || kl >= sizeof k || kl + 1 > l || vl > VF_VAL_MAX) return -1;
++    memcpy(k, ln, kl);
++    k[kl] = 0;
++    memcpy(val, eq + 1, vl);
++    val[vl] = 0;
++    int i = vf_rule(k);
++    return i >= 0 && strlen(val) == vl && vf_val_ok(i, val) ? i : -1;
++}
++
++/* Public camera Root CA cert (served over HTTP :80 and HTTPS :443 for 1-click trust). */
++static void send_ca_crt(int fd) {
++    const char *p = getenv("CCTV_CA_PATH");
++    if (!p || !p[0]) p = "/tmp/cctv-ca.crt";
++    char pem[4096];
++    int cfd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
++    if (cfd < 0) { http_send(fd, 404, "text/plain", NULL, "CA certificate not ready\n", 25); return; }
++    ssize_t n = read(cfd, pem, sizeof pem - 1);
++    close(cfd);
++    if (n <= 0 || !strstr(pem, "BEGIN CERTIFICATE")) {
++        http_send(fd, 404, "text/plain", NULL, "CA certificate not ready\n", 25);
++        return;
++    }
++    http_send(fd, 200, "application/x-x509-ca-cert",
++              "Content-Disposition: attachment; filename=\"cctv-ca.crt\"\r\n", pem, (size_t)n);
++}
++
++/* Static OpenAPI 3.0.3 schema (/openapi.json) & offline Swagger UI (/docs, /swagger). */
++static void send_doc_file(int fd, const char *name, const char *ctype) {
++    const char *dir = getenv("CCTV_DOCS_DIR");
++    if (!dir || !dir[0]) dir = "/usr/share/cctv";
++    char path[256];
++    int pn = snprintf(path, sizeof path, "%s/%s", dir, name);
++    if (pn <= 0 || (size_t)pn >= sizeof path) { http_send(fd, 500, "text/plain", NULL, "bad docs path\n", 14); return; }
++    int dfd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
++    if (dfd < 0) { http_send(fd, 404, "text/plain", NULL, "API docs not installed\n", 23); return; }
++    struct stat st;
++    if (fstat(dfd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > 262144) {
++        close(dfd);
++        http_send(fd, 404, "text/plain", NULL, "API docs not installed\n", 23);
++        return;
++    }
++    size_t sz = (size_t)st.st_size, got = 0;
++    char *buf = malloc(sz);
++    if (!buf) { close(dfd); http_send(fd, 500, "text/plain", NULL, "out of memory\n", 14); return; }
++    while (got < sz) {
++        ssize_t r = read(dfd, buf + got, sz - got);
++        if (r <= 0) break;
++        got += (size_t)r;
++    }
++    close(dfd);
++    if (got == sz) http_send(fd, 200, ctype, NULL, buf, got);
++    else http_send(fd, 500, "text/plain", NULL, "short read\n", 11);
++    free(buf);
++}
++
++static const char *ota_bin_path(void) {
++    const char *p = getenv("CCTV_OTA_BIN");
++    return (p && p[0]) ? p : "/usr/sbin/cctv-ota";
++}
++
++/* Run cctv-ota with short argv and capture stdout JSON (returns exit code, or -1 if missing). */
++static int ota_run_capture(char *const argv[], char *out, size_t on) {
++    out[0] = 0;
++    if (access(argv[0], X_OK) != 0) return -1;
++    int pfd[2];
++    if (pipe(pfd) != 0) return -1;
++    pid_t pid = fork();
++    if (pid < 0) { close(pfd[0]); close(pfd[1]); return -1; }
++    if (pid == 0) {
++        dup2(pfd[1], STDOUT_FILENO);
++        dup2(pfd[1], STDERR_FILENO);
++        close(pfd[0]); close(pfd[1]);
++        execv(argv[0], argv);
++        _exit(127);
++    }
++    close(pfd[1]);
++    size_t got = 0;
++    while (got + 1 < on) {
++        ssize_t r = read(pfd[0], out + got, on - 1 - got);
++        if (r <= 0) break;
++        got += (size_t)r;
++    }
++    out[got] = 0;
++    close(pfd[0]);
++    int st = 0;
++    while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
++    return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
++}
++
++static const char *rawisp_ctl_path(void) {
++    const char *p = getenv("CCTV_RAWISP_CTL");
++    return (p && p[0]) ? p : "/usr/libexec/cctv/rawisp-ctl";
++}
++
++static void rawisp_status_json(struct buf *b) {
++    char *argv[] = { (char *)rawisp_ctl_path(), "status", NULL };
++    char out[512];
++    int rc = ota_run_capture(argv, out, sizeof out);
++    if (rc == 0 && out[0] == '{') { bprintf(b, "%s", out); return; }
++    bprintf(b, "{\"ok\":true,\"available\":false,\"active\":false,\"port\":9000,\"token\":\"\"}");
++}
++
++static void ota_status_json(struct buf *b) {
++    char *argv[] = { (char *)ota_bin_path(), "status", "--json", NULL };
++    char out[1024];
++    int rc = ota_run_capture(argv, out, sizeof out);
++    if (rc == 0 && out[0] == '{') {
++        bprintf(b, "%s", out);
++        return;
++    }
++    bprintf(b, "{\"ok\":true,\"ab_mode\":false,\"running_slot\":\"ram\",\"active_slot\":\"a\","
++               "\"inactive_slot\":\"\",\"try_slot\":\"\",\"try_left\":0,\"slot_bytes\":3473408}");
++}
++
++static int valid_hex64(const char *s) {
++    if (strlen(s) != 64) return 0;
++    for (int i = 0; i < 64; i++) {
++        char c = s[i];
++        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) return 0;
++    }
++    return 1;
++}
++
++static int valid_ota_ver(const char *s) {
++    size_t n = strlen(s);
++    if (!n || n > 48) return 0;
++    return strspn(s, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-+ ") == n;
++}
++
++/* Streaming POST /api/ota/upload handler: never buffers the full 3.3 MiB SquashFS image in RAM;
++ * authenticates, feeds the hardware watchdog while streaming in 8 KiB chunks into cctv-ota flash -. */
++static void handle_ota_upload(int fd, const char *req_hdr, size_t hdr_len, size_t pre_body_len, size_t clen) {
++    char method[8] = "", path[256] = "", host[96] = "", authz[1024] = "", csrf[8] = "", origin[192] = "";
++    char sha[80] = "", ver[64] = "";
++    sscanf(req_hdr, "%7s %255s", method, path);
++    int host_len = hdr_get(req_hdr, "Host", host, sizeof host);
++    int origin_len = hdr_get(req_hdr, "Origin", origin, sizeof origin);
++    host[strcspn(host, ":")] = 0;
++    if (hdr_get(req_hdr, "Authorization", authz, sizeof authz) < 0) authz[0] = 0;
++    hdr_get(req_hdr, "X-CCTV-Request", csrf, sizeof csrf);
++    hdr_get(req_hdr, "X-OTA-SHA256", sha, sizeof sha);
++    hdr_get(req_hdr, "X-OTA-Ver", ver, sizeof ver);
++
++    char peer_ip[INET_ADDRSTRLEN] = "";
++    peer_ip_of(fd, peer_ip);
++    if (cfg_managed && strcmp(peer_ip, cfg_nvr_ip) != 0) {
++        json_err(fd, 403, "camera is managed by NVR - access restricted to NVR IP");
++        return;
++    }
++    if (in_setup() || host_len < 0 || origin_len < 0 || !browser_allowed(0, 1, host, origin)) {
++        json_err(fd, 403, "origin not allowed");
++        return;
++    }
++    if (!cfg_pass[0]) {
++        json_err(fd, 403, "set a camera password before using Wi-Fi OTA");
++        return;
++    }
++    int stale = 0;
++    if (auth_locked()) { json_err(fd, 429, "too many failed logins - wait a minute"); return; }
++    if (!http_authorized(authz, method, path, &stale)) {
++        if (authz[0]) auth_failed();
++        send_challenge(fd, stale, 0);
++        return;
++    }
++    if (strcmp(csrf, "1")) { json_err(fd, 403, "missing X-CCTV-Request: 1 header"); return; }
++    if (clen < 96 || clen > 3473408) { json_err(fd, 400, "OTA image must be 96 B .. 3,473,408 B (3,392 KiB)"); return; }
++    const char *bin = ota_bin_path();
++    if (access(bin, X_OK) != 0) { json_err(fd, 503, "cctv-ota not installed on this image"); return; }
++
++    int in_p[2], out_p[2];
++    if (pipe(in_p) != 0) { json_err(fd, 500, "pipe failed"); return; }
++    if (pipe(out_p) != 0) { close(in_p[0]); close(in_p[1]); json_err(fd, 500, "pipe failed"); return; }
++    pid_t pid = fork();
++    if (pid < 0) {
++        close(in_p[0]); close(in_p[1]); close(out_p[0]); close(out_p[1]);
++        json_err(fd, 500, "fork failed");
++        return;
++    }
++    if (pid == 0) {
++        dup2(in_p[0], STDIN_FILENO);
++        dup2(out_p[1], STDOUT_FILENO);
++        dup2(out_p[1], STDERR_FILENO);
++        close(in_p[0]); close(in_p[1]); close(out_p[0]); close(out_p[1]);
++        char *argv[8];
++        int ai = 0;
++        argv[ai++] = (char *)bin;
++        argv[ai++] = "flash";
++        argv[ai++] = "-";
++        if (valid_hex64(sha)) { argv[ai++] = "--sha256"; argv[ai++] = sha; }
++        if (valid_ota_ver(ver)) { argv[ai++] = "--ver"; argv[ai++] = ver; }
++        argv[ai] = NULL;
++        execv(bin, argv);
++        _exit(127);
++    }
++    close(in_p[0]);
++    close(out_p[1]);
++
++    struct timeval tv = { 30, 0 };
++    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
++
++    size_t sent = 0, wdt_acc = 0;
++    int io_err = 0;
++    const uint8_t *pre = (const uint8_t *)req_hdr + hdr_len;
++    size_t pre_take = pre_body_len > clen ? clen : pre_body_len;
++    while (sent < pre_take) {
++        ssize_t w = write(in_p[1], pre + sent, pre_take - sent);
++        if (w <= 0) { if (w < 0 && errno == EINTR) continue; io_err = 1; break; }
++        sent += (size_t)w;
++    }
++    uint8_t chunk[8192];
++    while (!io_err && sent < clen) {
++        size_t want = clen - sent;
++        if (want > sizeof chunk) want = sizeof chunk;
++        ssize_t r = recv(fd, chunk, want, 0);
++        if (r <= 0) { if (r < 0 && errno == EINTR) continue; io_err = 1; break; }
++        size_t off = 0;
++        while (off < (size_t)r) {
++            ssize_t w = write(in_p[1], chunk + off, (size_t)r - off);
++            if (w <= 0) { if (w < 0 && errno == EINTR) continue; io_err = 1; break; }
++            off += (size_t)w;
++        }
++        sent += (size_t)r;
++        wdt_acc += (size_t)r;
++        if (wdt_acc >= 131072 && wdt_fd >= 0) {
++            ioctl(wdt_fd, WDIOC_KEEPALIVE, 0);
++            wdt_acc = 0;
++        }
++    }
++    close(in_p[1]);
++
++    char out[1024];
++    size_t og = 0;
++    while (og + 1 < sizeof out) {
++        ssize_t r = read(out_p[0], out + og, sizeof out - 1 - og);
++        if (r <= 0) break;
++        og += (size_t)r;
++    }
++    out[og] = 0;
++    close(out_p[0]);
++    int st = 0;
++    while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
++    if (wdt_fd >= 0) ioctl(wdt_fd, WDIOC_KEEPALIVE, 0);
++
++    if (!io_err && sent == clen && WIFEXITED(st) && WEXITSTATUS(st) == 0 && out[0] == '{') {
++        struct buf ob = { 0 };
++        bprintf(&ob, "%s", out);
++        json_reply(fd, 200, &ob);
++        free(ob.p);
++        logmsg("Wi-Fi OTA flashed %zu bytes successfully", sent);
++        return;
++    }
++    while (og && (out[og - 1] == '\n' || out[og - 1] == '\r')) out[--og] = 0;
++    json_err(fd, 400, og ? out : (io_err ? "upload interrupted" : "OTA flash failed"));
++}
++
++static void vf_status_json(struct buf *b) {
++    char mode[96] = "", st[4096];
++    int is_vf = read_file("/run/vf/media.mode", mode, sizeof mode) >= 3 && !strncmp(mode, "vf ", 3);
++    mode[strcspn(mode, "\r\n")] = 0;
++    bprintf(b, "{\"ok\":true,\"mode\":\"%s\",\"mode_detail\":", is_vf ? "vf" : "vendor");
++    json_str(b, mode);
++    bprintf(b, ",\"mediad_running\":%s,\"vf_capture\":%s,\"vf_rtspd\":%s,\"snapshot_ready\":%s",
++            proc_running("cctv-mediad") ? "true" : "false",
++            proc_running("vf-capture") ? "true" : "false",
++            proc_running("vf-rtspd") ? "true" : "false",
++            vf_snap_available() ? "true" : "false");
++    static const char *f[][2] = { { "capture", "/run/vf/status/capture.json" }, { "rtspd", "/run/vf/status/rtspd.json" } };
++    for (int i = 0; i < 2; i++) {                        /* a file that is cut off here would break the whole reply */
++        int n = read_file(f[i][1], st, sizeof st);
++        int whole = n > 1 && n < (int)sizeof st - 1 && st[0] == '{';
++        while (n > 1 && strchr(" \r\n", st[n - 1])) st[--n] = 0;
++        bprintf(b, ",\"%s\":%s", f[i][0], whole && n > 1 && st[n - 1] == '}' ? st : "null");
++    }
++    bprintf(b, "}");
++}
++
++/* what is set (vf.conf, then this boot's capture.conf over it) and the default of every key */
++static void vf_config_json(struct buf *b) {
++    static char val[sizeof VF_RULES / sizeof *VF_RULES][VF_VAL_MAX + 1];
++    char has[sizeof VF_RULES / sizeof *VF_RULES] = { 0 }, v[VF_VAL_MAX + 1];
++    static const char *src[] = { VF_PERSIST_CONF, VF_LIVE_CONF };
++    for (int f = 0; f < 2; f++) {
++        char *t = vf_read_conf(src[f]);
++        for (const char *p = t; p && *p; p += strcspn(p, "\n"), p += *p == '\n') {
++            int i = vf_line(p, strcspn(p, "\n"), v);
++            if (i < 0) continue;
++            snprintf(val[i], sizeof val[i], "%s", v);
++            has[i] = 1;
++        }
++        free(t);
++    }
++    int n = 0;
++    bprintf(b, "{\"ok\":true,\"available\":%s,\"values\":{", access("/run/vf/media.mode", R_OK) == 0 ? "true" : "false");
++    for (int i = 0; i < VF_NRULES; i++) {
++        if (!has[i]) continue;
++        bprintf(b, "%s\"%s\":", n++ ? "," : "", VF_RULES[i].key);
++        json_str(b, val[i]);
++    }
++    bprintf(b, "},\"defaults\":{");
++    for (int i = 0; i < VF_NRULES; i++) {
++        bprintf(b, "%s\"%s\":", i ? "," : "", VF_RULES[i].key);
++        json_str(b, VF_RULES[i].def);
++    }
++    bprintf(b, "}}");
++}
++
++static int vf_write_conf_file(const char *path, const char *content, size_t len) {
++    char tmp[128];
++    snprintf(tmp, sizeof tmp, "%s.tmp", path);
++    unlink(tmp);
++    int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
++    if (fd < 0) return -1;
++    ssize_t w = write(fd, content, len);
++    int rc = (w == (ssize_t)len && fsync(fd) == 0) ? 0 : -1;
++    close(fd);
++    if (rc == 0 && rename(tmp, path) == 0) return 0;
++    unlink(tmp);
++    return -1;
++}
++
++/* put the posted settings (set[i] != 0) into the file: their lines are replaced, every other line - other keys,
++ * comments, keys this onvifd does not know - stays as it is */
++static int vf_merge(const char *path, char val[][VF_VAL_MAX + 1], const char *set) {
++    char done[sizeof VF_RULES / sizeof *VF_RULES] = { 0 };
++    char *t = vf_read_conf(path);
++    struct buf out = { 0 };
++    if (!t) return -1;
++    for (const char *p = t; *p;) {
++        size_t l = strcspn(p, "\n"), kl = strcspn(p, "=\n");
++        char k[40] = "";
++        if (kl < l && kl < sizeof k) { memcpy(k, p, kl); k[kl] = 0; }
++        int i = k[0] ? vf_rule(k) : -1;
++        if (i < 0 || !set[i]) bprintf(&out, "%.*s\n", (int)l, p);
++        else if (!done[i]) { bprintf(&out, "%s=%s\n", k, val[i]); done[i] = 1; }
++        p += l + (p[l] == '\n');
++    }
++    for (int i = 0; i < VF_NRULES; i++) if (set[i] && !done[i]) bprintf(&out, "%s=%s\n", VF_RULES[i].key, val[i]);
++    int rc = out.p ? vf_write_conf_file(path, out.p, out.n) : -1;
++    free(out.p);
++    free(t);
++    return rc;
++}
++
++static int vf_config_post(const char *body, char *err, size_t en) {
++    static char val[sizeof VF_RULES / sizeof *VF_RULES][VF_VAL_MAX + 1];
++    char set[sizeof VF_RULES / sizeof *VF_RULES] = { 0 };
++    int n = 0;
++    for (const char *p = body; *p; p += strspn(p, "&")) {
++        size_t l = strcspn(p, "&"), kl = strcspn(p, "=&");
++        char k[40], v[VF_VAL_MAX + 1];
++        int i = kl < l && vf_urldec(p, kl, k, sizeof k) >= 0 && vf_urldec(p + kl + 1, l - kl - 1, v, sizeof v) >= 0 ? vf_rule(k) : -1;
++        if (i < 0 || !vf_val_ok(i, v)) {
++            snprintf(err, en, "invalid vf setting or out-of-range value: %.*s", (int)(kl < 32 ? kl : 32), p);
++            return -1;                                   /* nothing has been written */
++        }
++        if (VF_RULES[i].expert || !strncmp(VF_RULES[i].key, "rtsp.", 5)) {
++            snprintf(err, en, "restricted vf setting (edit vf.conf directly): %s", VF_RULES[i].key);
++            return -1;                                   /* nothing has been written */
++        }
++        snprintf(val[i], sizeof val[i], "%s", v);
++        set[i] = 1;
++        n++;
++        p += l;
++    }
++    if (!n) { snprintf(err, en, "no valid vf settings provided"); return -1; }
++    if (vf_merge(VF_PERSIST_CONF, val, set) != 0) { snprintf(err, en, "could not save vf.conf"); return -1; }
++    if (access("/run/vf", W_OK) == 0 && vf_merge(VF_LIVE_CONF, val, set) != 0) {
++        snprintf(err, en, "saved in vf.conf, but not applied now (capture.conf)");
++        return -1;
++    }
++    return 0;
++}
++
+ /* ------------------------------------------------------------ the web API */
+ static void api_get(int fd, const char *path, const char *ip) {
+     struct buf out = { 0 };
+@@ -4262,6 +4994,22 @@
+         free(out.p);
+         export_reply(fd);
+         return;
++    } else if (!strcmp(path, "/api/ptz/presets")) {
++        ptz_presets_json(&out);
++    } else if (!strcmp(path, "/api/media/token")) {
++        media_token_json(&out);
++    } else if (!strcmp(path, "/api/snapshot.jpg")) {
++        free(out.p);
++        send_vf_snapshot(fd);
++        return;
++    } else if (!strcmp(path, "/api/vf/status")) {
++        vf_status_json(&out);
++    } else if (!strcmp(path, "/api/vf/config")) {
++        vf_config_json(&out);
++    } else if (!strcmp(path, "/api/ota/status")) {
++        ota_status_json(&out);
++    } else if (!strcmp(path, "/api/rawisp")) {
++        rawisp_status_json(&out);
+     } else if (!strcmp(path, "/api/setup/info") && in_setup()) {
+         char s[48], e[256] = "";
+         read_file(NET_ERR, e, sizeof e);
+@@ -4293,7 +5041,12 @@
+     if (!strcmp(path, "/api/config")) {
+         int net = 0;
+         ssh_auto_off = 0;
+-        if (apply_settings(body, err, sizeof err, &net) != 0) { json_err(fd, 400, err); return; }
++        int ar;
++        if (!config_keys_known(body, err, sizeof err)) { json_err(fd, 400, err); return; }
++        if ((ar = apply_settings(body, err, sizeof err, &net)) != 0) {
++            json_err(fd, ar == -2 ? 500 : 400, err);
++            return;
++        }
+         if (net) net_request("reload", 1500);
+         bprintf(&out, "{\"ok\":true");
+         if (net || ssh_auto_off)
+@@ -4332,9 +5085,102 @@
+         else if (!strcmp(m, "up")) ptz_continuous(0, sp, 0);
+         else if (!strcmp(m, "down")) ptz_continuous(0, -sp, 0);
+         else if (!strcmp(m, "home")) { ptz_deadline = 0; ptz_goto_req(home_pos[0], home_pos[1], 1); }
+-        else ptz_stop_req();
+-        bprintf(&out, "{\"ok\":true%s}", cal_running && !strcmp(m, "home") ? ",\"queued\":true,\"msg\":\"Goes home when "
+-                "the calibration is done\"" : "");
++        else if (!strcmp(m, "set_home")) {
++            if (cal_running) { json_err(fd, 409, "pan/tilt is calibrating - wait until done"); return; }
++            axis_read(&g_pan); axis_read(&g_tilt);
++            home_pos[0] = axis_norm(&g_pan); home_pos[1] = axis_norm(&g_tilt);
++            char hv[48]; snprintf(hv, sizeof hv, "%.3f,%.3f", home_pos[0], home_pos[1]);
++            conf_persist("home", hv);
++        } else if (!strcmp(m, "abs")) {
++            double px = form_get(body, "pan", v, sizeof v) == 1 ? atof(v) : 0;
++            double ty = form_get(body, "tilt", v, sizeof v) == 1 ? atof(v) : 0;
++            if (px < -1) px = -1; else if (px > 1) px = 1;
++            if (ty < -1) ty = -1; else if (ty > 1) ty = 1;
++            ptz_deadline = 0;
++            ptz_goto_req(px, ty, sp);
++        } else if (!strcmp(m, "rel")) {
++            if (cal_running) { json_err(fd, 409, "pan/tilt is calibrating - wait until done"); return; }
++            double dx = form_get(body, "dx", v, sizeof v) == 1 ? atof(v) : 0;
++            double dy = form_get(body, "dy", v, sizeof v) == 1 ? atof(v) : 0;
++            ptz_deadline = 0;
++            axis_relative(&g_pan, dx, sp);
++            axis_relative(&g_tilt, dy, sp);
++        } else ptz_stop_req();
++        bprintf(&out, "{\"ok\":true%s}", cal_running && (!strcmp(m, "home") || !strcmp(m, "abs")) ? ",\"queued\":true,\"msg\":\"Queued until "
++                "calibration finishes\"" : "");
++    } else if (!strcmp(path, "/api/ptz/presets")) {
++        char act[16] = "", tok[16] = "";
++        form_get(body, "action", act, sizeof act);
++        form_get(body, "token", tok, sizeof tok);
++        double sp = form_get(body, "speed", v, sizeof v) == 1 ? atof(v) : 0.9;
++        if (!(sp > 0 && sp <= 1)) sp = 0.9;
++        int idx = -1;
++        if (tok[0]) {
++            char *te = NULL;
++            long tv = strtol(tok, &te, 10);
++            if (te != tok && !*te && tv >= 1 && tv <= NPRESETS) idx = (int)tv - 1;
++        }
++        if (!strcmp(act, "set")) {
++            if (cal_running) { json_err(fd, 409, "pan/tilt is calibrating - wait until done"); return; }
++            if (idx < 0 || idx >= NPRESETS) for (idx = 0; idx < NPRESETS && preset_used[idx]; idx++) {}
++            if (idx < 0 || idx >= NPRESETS) { json_err(fd, 400, "all 8 presets are in use"); return; }
++            axis_read(&g_pan); axis_read(&g_tilt);
++            presets[idx][0] = axis_norm(&g_pan); presets[idx][1] = axis_norm(&g_tilt);
++            preset_used[idx] = 1;
++            char pk[16], pv[48];
++            snprintf(pk, sizeof pk, "preset%d", idx + 1);
++            snprintf(pv, sizeof pv, "%.3f,%.3f", presets[idx][0], presets[idx][1]);
++            conf_persist(pk, pv);
++            ptz_presets_json(&out);
++        } else if (!strcmp(act, "goto") || !strcmp(act, "remove")) {
++            if (idx < 0 || idx >= NPRESETS || !preset_used[idx]) { json_err(fd, 404, "no such preset"); return; }
++            if (!strcmp(act, "goto")) {
++                ptz_deadline = 0;
++                ptz_goto_req(presets[idx][0], presets[idx][1], sp);
++                bprintf(&out, "{\"ok\":true,\"token\":%d}", idx + 1);
++            } else {
++                preset_used[idx] = 0;
++                char pk[16]; snprintf(pk, sizeof pk, "preset%d", idx + 1);
++                conf_persist(pk, NULL);
++                ptz_presets_json(&out);
++            }
++        } else {
++            json_err(fd, 400, "action: goto, set, or remove");
++            return;
++        }
++    } else if (!strcmp(path, "/api/vf/config")) {
++        if (vf_config_post(body, err, sizeof err) != 0) { json_err(fd, 400, err); return; }
++        bprintf(&out, "{\"ok\":true,\"msg\":\"Saved vf settings\"}");
++    } else if (!strcmp(path, "/api/rawisp")) {
++        char act[16] = "";
++        form_get(body, "action", act, sizeof act);
++        if (strcmp(act, "start") && strcmp(act, "stop")) { json_err(fd, 400, "action: start or stop"); return; }
++        char *argv[] = { (char *)rawisp_ctl_path(), act, NULL };
++        char rout[512];
++        int rc = ota_run_capture(argv, rout, sizeof rout);
++        if (rc == 0 && rout[0] == '{') bprintf(&out, "%s", rout);
++        else {
++            size_t rl = strlen(rout);
++            while (rl && (rout[rl - 1] == '\n' || rout[rl - 1] == '\r')) rout[--rl] = 0;
++            json_err(fd, 400, rl ? rout : "rawisp-ctl failed");
++            return;
++        }
++    } else if (!strcmp(path, "/api/ota/switch") || !strcmp(path, "/api/ota/commit")) {
++        if (!cfg_pass[0]) { json_err(fd, 403, "set a camera password before managing OTA slots"); return; }
++        char slot[8] = "";
++        form_get(body, "slot", slot, sizeof slot);
++        int is_sw = !strcmp(path, "/api/ota/switch");
++        char *argv[4] = { (char *)ota_bin_path(), is_sw ? "switch" : "commit", NULL, NULL };
++        if (is_sw && (slot[0] == 'a' || slot[0] == 'b') && !slot[1]) argv[2] = slot;
++        char oout[512];
++        int rc = ota_run_capture(argv, oout, sizeof oout);
++        if (rc == 0 && oout[0] == '{') bprintf(&out, "%s", oout);
++        else {
++            size_t ol = strlen(oout);
++            while (ol && (oout[ol - 1] == '\n' || oout[ol - 1] == '\r')) oout[--ol] = 0;
++            json_err(fd, 400, ol ? oout : "OTA command failed");
++            return;
++        }
+     } else if (!strcmp(path, "/api/ptz/calibrate")) {
+         char act[16];
+         int ar = form_get(body, "action", act, sizeof act);  /* (clears act when absent) */
+@@ -4433,6 +5279,10 @@
+             body = e + 4;
+             char *cl = strcasestr(req, "\r\nContent-Length:");
+             size_t clen = cl && cl < e ? (size_t)strtoul(cl + 17, NULL, 10) : 0;
++            if (!strncmp(req, "POST /api/ota/upload ", 21) || !strncmp(req, "POST /api/ota/upload?", 21)) {
++                handle_ota_upload(fd, req, (size_t)(body - req), got - (size_t)(body - req), clen);
++                return 0;
++            }
+             need = (size_t)(body - req) + clen;
+             if (need > sizeof req - 1) need = sizeof req - 1;
+         }
+@@ -4445,9 +5295,9 @@
+         return 0;
+     }
+ 
+-    char method[8] = "", path[256] = "", host[96] = "", authz[1024] = "", csrf[8] = "";
++    char method[8] = "", path[256] = "", host[96] = "", authz[1024] = "", csrf[8] = "", origin[192] = "";
+     sscanf(req, "%7s %255s", method, path);
+-    hdr_get(req, "Host", host, sizeof host);
++    int host_len = hdr_get(req, "Host", host, sizeof host), origin_len = hdr_get(req, "Origin", origin, sizeof origin);
+     host[strcspn(host, ":")] = 0;
+     if (hdr_get(req, "Authorization", authz, sizeof authz) < 0) authz[0] = 0;
+     hdr_get(req, "X-CCTV-Request", csrf, sizeof csrf);
+@@ -4455,6 +5305,7 @@
+     socklen_t ll = sizeof la;
+     char ip[INET_ADDRSTRLEN] = "0.0.0.0", peer_ip[INET_ADDRSTRLEN] = "";
+     if (getsockname(fd, (struct sockaddr *)&la, &ll) == 0) inet_ntop(AF_INET, &la.sin_addr, ip, sizeof ip);
++    if (!strcmp(ip, "127.0.0.1")) (void)iface_ip(ip, sizeof ip);
+     peer_ip_of(fd, peer_ip);
+     char target[256];                                   /* the request target as sent (Digest uri check) */
+     snprintf(target, sizeof target, "%s", path);
+@@ -4494,6 +5345,34 @@
+         return 0;
+     }
+ 
++    if (!setup && (host_len < 0 || origin_len < 0 || !browser_allowed(get, is_api, host, origin))) {
++        char m[160];
++        snprintf(m, sizeof m, "refused: open the camera at http://%s/ or http://%s.local/", ip, cam_name());
++        static ms_t logged;                              /* (a page that keeps trying must not fill the log) */
++        if (!logged || now_ms() - logged > 10000)
++            logmsg("%s %.60s refused: Host %.60s, Origin %.60s", method, path, host_len < 0 ? "(too long)" : host,
++                   origin_len < 0 ? "(too long)" : origin[0] ? origin : "-");
++        logged = now_ms();
++        json_err(fd, 403, m);
++        return 0;
++    }
++    if (get && (!strcmp(path, "/openapi.json") || !strcmp(path, "/api/openapi.json"))) {
++        if (cfg_managed && strcmp(peer_ip, cfg_nvr_ip) != 0) {
++            json_err(fd, 403, "camera is managed by NVR - access restricted to NVR IP");
++            return 0;
++        }
++        send_doc_file(fd, "openapi.json", "application/json; charset=utf-8");
++        return 0;
++    }
++    if (get && (!strcmp(path, "/docs") || !strcmp(path, "/swagger") || !strcmp(path, "/swagger/"))) {
++        if (cfg_managed && strcmp(peer_ip, cfg_nvr_ip) != 0) {
++            http_send(fd, 403, "text/plain", NULL, "forbidden: camera is managed by NVR\n", 36);
++            return 0;
++        }
++        send_doc_file(fd, "docs.html", "text/html; charset=utf-8");
++        return 0;
++    }
++
+     if (is_api || is_page) {
+         int is_unadopt = !strcmp(path, "/api/unadopt");
+         int is_adopt   = !strcmp(path, "/api/adopt");
+@@ -4527,6 +5406,7 @@
+         return 0;
+     }
+     if (get && !strcmp(path, "/favicon.ico")) { http_no_content(fd); return 0; }   /* no login: it is empty */
++    if (get && !strcmp(path, "/ca.crt")) { send_ca_crt(fd); return 0; }             /* public CA cert */
+     if (get) {
+         static const char nf[] = "not found\n";
+         http_send(fd, 404, "text/plain", NULL, nf, sizeof nf - 1);
+@@ -4853,6 +5733,7 @@
+     }
+     wsd_open();
+     auth_init();
++    media_secret_init();
+     ui_init();
+     wdt_init();
+     if (sethostname(cam_name(), strlen(cam_name())) != 0) { /* S99network sets it too */ }
+--- /dev/null	2026-11-29 18:25:34.784897651 -0600
++++ b/sdimage/onvif/vf_rules.h	2026-11-29 18:25:37.744897661 -0600
+@@ -0,0 +1,54 @@
++/* generated from sdimage/vf/include/vf_ctl.h (VF_KEYS) by webapp/on_camera/gen_vf_rules.sh - do not edit */
++#pragma once
++/* type: i(nt) b(ool) e(num) s(tring of [A-Za-z0-9 ._:#()-]); lo..hi: range, for s its length; expert: 1 = VF_KF_EXPERT */
++struct vf_rule { const char *key; char type; long lo, hi; const char *def, *choices; unsigned char expert; };
++static const struct vf_rule VF_RULES[] = {
++    { "venc.main.bitrate", 'i', 256, 8192, "3072", NULL, 0 },
++    { "venc.main.qp_min", 'i', 10, 51, "26", NULL, 0 },
++    { "venc.main.qp_max", 'i', 10, 51, "40", NULL, 0 },
++    { "venc.main.iqp_min", 'i', 10, 51, "26", NULL, 0 },
++    { "venc.main.iqp_max", 'i', 10, 51, "40", NULL, 0 },
++    { "venc.main.gop", 'i', 5, 200, "40", NULL, 0 },
++    { "venc.main.size", 'e', 0, 0, "native", "native|vendor", 1 },
++    { "venc.view.bitrate", 'i', 128, 4096, "1536", NULL, 0 },
++    { "venc.view.qp_min", 'i', 10, 51, "26", NULL, 0 },
++    { "venc.view.qp_max", 'i', 10, 51, "40", NULL, 0 },
++    { "venc.view.iqp_min", 'i', 10, 51, "26", NULL, 0 },
++    { "venc.view.iqp_max", 'i', 10, 51, "40", NULL, 0 },
++    { "venc.view.gop", 'i', 5, 200, "40", NULL, 0 },
++    { "venc.fps", 'i', 5, 20, "20", NULL, 1 },
++    { "jpeg.fps", 'i', 0, 5, "0", NULL, 0 },
++    { "jpeg.quality", 'i', 10, 99, "80", NULL, 0 },
++    { "ai.fps", 'i', 0, 10, "4", NULL, 0 },
++    { "isp.daynight", 'e', 0, 0, "auto", "auto|day|night", 0 },
++    { "isp.awb", 'e', 0, 0, "auto", "auto|daylight|cloudy|incandescent|fluorescent|hold", 0 },
++    { "isp.mains_hz", 'e', 0, 0, "60", "50|60", 0 },
++    { "isp.brightness", 'i', -100, 100, "0", NULL, 0 },
++    { "isp.mirror", 'b', 0, 1, "0", NULL, 0 },
++    { "isp.flip", 'b', 0, 1, "0", NULL, 0 },
++    { "isp.dn_dwell_s", 'i', 10, 3600, "60", NULL, 1 },
++    { "isp.be", 'e', 0, 0, "vendor", "none|zero|regs|vendor", 1 },
++    { "isp.gamma", 'b', 0, 1, "1", NULL, 1 },
++    { "isp.awb_apply", 'b', 0, 1, "0", NULL, 1 },
++    { "isp.max_gain_x", 'i', 1, 79, "63", NULL, 1 },
++    { "isp.ae", 'e', 0, 0, "auto", "auto|hold", 1 },
++    { "isp.sensor_readback", 'b', 0, 1, "0", NULL, 1 },
++    { "osd.label", 's', 0, 32, "", NULL, 0 },
++    { "osd.time", 'b', 0, 1, "1", NULL, 0 },
++    { "rtsp.port", 'i', 1, 65535, "554", NULL, 1 },
++    { "rtsp.auth", 'e', 0, 0, "auto", "auto|off", 0 },
++    { "rtsp.max_clients", 'i', 1, 8, "6", NULL, 0 },
++    { "rtsp.udp", 'b', 0, 1, "1", NULL, 0 },
++    { "audio.mic", 'b', 0, 1, "1", NULL, 0 },
++    { "audio.mic_gain_db", 'i', -20, 30, "0", NULL, 0 },
++    { "audio.spk_volume", 'i', 0, 100, "70", NULL, 0 },
++    { "audio.talk", 'b', 0, 1, "1", NULL, 0 },
++    { "audio.loud_dbfs", 'i', -60, 0, "0", NULL, 0 },
++    { "npu.enable", 'b', 0, 1, "1", NULL, 0 },
++    { "npu.model", 'e', 0, 0, "person_pet", "person_pet|pet|head", 0 },
++    { "npu.person_score", 'i', 100, 950, "500", NULL, 0 },
++    { "npu.pet_score", 'i', 100, 950, "550", NULL, 0 },
++    { "npu.hold_s", 'i', 1, 60, "5", NULL, 0 },
++    { "npu.motion", 'b', 0, 1, "1", NULL, 0 },
++    { "npu.motion_sens", 'i', 1, 100, "50", NULL, 0 },
++};

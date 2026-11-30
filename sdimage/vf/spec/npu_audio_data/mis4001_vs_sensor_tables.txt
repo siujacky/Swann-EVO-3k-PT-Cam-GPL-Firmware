@@ -1,0 +1,14 @@
+recorded 3-byte writes: 196 first 45.1222 last 45.5041
+init writes (<45.6 s): 196
+table 25fps 2304x1728: 177 reg ops + 0 delays; identical prefix positions: 175/177; first difference at index 16
+   table  : ['310d=08', '310c=07', '3115=90', '3114=00', '3117=8f', '3116=09']
+   record : ['310d=ca', '310c=08', '3115=90', '3114=00', '3117=8f', '3116=09']
+   in table not recorded: 2, recorded not in table: 10
+   recorded-not-in-table sample: ['3007=00', '300b=00', '300b=01', '3100=08', '3101=c5', '3102=01', '310c=08', '310d=ca', '4003=0b', '4007=c4']
+   table-not-recorded sample: ['310c=07', '310d=08']
+table 30fps 2304x1296: 177 reg ops + 0 delays; identical prefix positions: 163/177; first difference at index 16
+   table  : ['310d=dc', '310c=05', '3115=90', '3114=00', '3117=8f', '3116=09']
+   record : ['310d=ca', '310c=08', '3115=90', '3114=00', '3117=8f', '3116=09']
+   in table not recorded: 14, recorded not in table: 22
+   recorded-not-in-table sample: ['3007=00', '300b=00', '300b=01', '3100=08', '3101=c5', '3102=01', '310c=08', '310d=ca', '3110=00', '3111=6c', '3112=07', '3113=2d']
+   table-not-recorded sample: ['310c=05', '310d=dc', '3110=01', '3111=44', '3112=06', '3113=55', '4226=10', '4227=05', '422a=10', '422b=05', '422e=10', '422f=05']

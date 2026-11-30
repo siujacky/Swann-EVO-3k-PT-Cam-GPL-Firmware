@@ -1,0 +1,78 @@
+--- a/sdimage/build_parts.sh
++++ b/sdimage/build_parts.sh
+@@ -63,7 +63,14 @@
+ ( cd "$HERE/libs/lib" && sha256sum --quiet -c SHA256SUMS ) || { echo "ERROR: libs/lib does not match libs/lib/SHA256SUMS"; exit 1; }
+ install -m 755 "$HERE/libs/lib/libstdc++.so.6" "$W/app/lib/libstdc++.so.6"
+ (cd "$W/app" && find . -mindepth 1 | LC_ALL=C sort | sed 's/^\./   /')
+-OURS_APP=(lib/libstdc++.so.6)    # app files of ours: the libstdc++ shim (libs/)
++# the C runtime of the vendor programs (STOCK_AUDIT.md step 2 #4, libs/INTEGRATION.md section 8): a
++# rootfs that keeps only links in /lib uses it; a rootfs with its own copy in /lib never looks here
++U="$W/app/lib/uclibc"; mkdir -p "$U"
++for f in ld-uClibc-1.0.48.so libuClibc-1.0.48.so libgcc_s.so.1; do install -m 755 "$HERE/libs/lib/$f" "$U/$f"; done
++ln -s ld-uClibc-1.0.48.so "$U/ld-uClibc.so.1"; ln -s ld-uClibc.so.1 "$U/ld-uClibc.so.0"; ln -s libuClibc-1.0.48.so "$U/libc.so.0"
++sed -n '1p;/^files:/,/libgcc_s/p' "$HERE/libs/build-info.txt" > "$U/VERSION"; chmod 644 "$U/VERSION"
++OURS_APP=(lib/libstdc++.so.6    # app files of ours: the libstdc++ shim and the C runtime (libs/)
++          lib/uclibc/ld-uClibc-1.0.48.so lib/uclibc/libuClibc-1.0.48.so lib/uclibc/libgcc_s.so.1 lib/uclibc/VERSION)
+ 
+ echo "== data: removed"
+ REMOVE=(lib/libagora-rtc-sdk.so
+--- a/sdimage/build.sh
++++ b/sdimage/build.sh
+@@ -121,18 +121,18 @@
+     fi
+ done
+ 
+-echo "== C runtime of the vendor programs (byte-exact copy; rebuilt from source by libs/build_libs.sh)"
+-# uClibc-ng 1.0.48 (libc + ld.so) and GCC 12.4.0's libgcc_s, built as one set (STOCK_AUDIT.md step 2
+-# #9, libs/INTEGRATION.md): same file names, sonames and links as the stock files they replace
+-( cd "$HERE/libs/lib" && sha256sum --quiet -c SHA256SUMS ) || { echo "ERROR: libs/lib does not match libs/lib/SHA256SUMS"; exit 1; }
+-for f in libuClibc-1.0.48.so ld-uClibc-1.0.48.so libgcc_s.so.1; do
+-    [ -f "$R/lib/$f" ] && [ ! -L "$R/lib/$f" ] || { echo "ERROR: /lib/$f is not a file in the stock rootfs"; exit 1; }
+-    install -m 755 "$HERE/libs/lib/$f" "$R/lib/$f"
++echo "== C runtime of the vendor programs: links into the app partition (/mnt/app/lib/uclibc)"
++# STOCK_AUDIT.md step 2 #4 (libs/INTEGRATION.md section 8): the runtime lives in the app partition;
++# the vendor programs' fixed interpreter path /lib/ld-uClibc.so.0 and the libraries' default search
++# path /lib stay valid through links. NEEDS an app.sq with lib/uclibc (flash that first).
++for f in libuClibc-1.0.48.so ld-uClibc-1.0.48.so libgcc_s.so.1 ld-uClibc.so.0 ld-uClibc.so.1 libc.so.0; do
++    rm -f "$R/lib/$f"
+ done
+-for l in ld-uClibc.so.0:ld-uClibc-1.0.48.so ld-uClibc.so.1:ld-uClibc-1.0.48.so libc.so.0:libuClibc-1.0.48.so; do
+-    [ "$(readlink -f "$R/lib/${l%%:*}")" = "$(readlink -f "$R/lib/${l##*:}")" ] || { echo "ERROR: /lib/${l%%:*} does not lead to ${l##*:}"; exit 1; }
+-done
+-echo "   ~ /lib/libuClibc-1.0.48.so, /lib/ld-uClibc-1.0.48.so, /lib/libgcc_s.so.1 (libs/build-info.txt)"
++for l in ld-uClibc.so.0 ld-uClibc.so.1 libc.so.0 libgcc_s.so.1; do ln -s "/mnt/app/lib/uclibc/$l" "$R/lib/$l"; done
++# no program of the rootfs may still need uClibc (wpa_supplicant, fw_printenv: static; iwconfig: gone)
++bad=$(find "$R" -type f -exec sh -c 'readelf -lW "$1" 2>/dev/null | grep -q "interpreter: /lib/ld-uClibc" && echo "/${1#$2/}"' _ {} "$R" \;)
++[ -z "$bad" ] || { echo "ERROR: these rootfs programs still need uClibc: $bad"; exit 1; }
++echo "   ~ /lib/{ld-uClibc.so.0,ld-uClibc.so.1,libc.so.0,libgcc_s.so.1} -> /mnt/app/lib/uclibc/ (no rootfs program needs them)"
+ 
+ echo "== binaries (byte-exact copy)"
+ install -m 755 "$HERE/onvif/build/onvifd" "$R/usr/sbin/onvifd" && echo "   + /usr/sbin/onvifd"
+--- a/sdimage/overlay/etc/init.d/S97media
++++ b/sdimage/overlay/etc/init.d/S97media
+@@ -36,6 +36,14 @@
+     done
+     insmod /mnt/data/modules/gpio_driver.ko
+     insmod /mnt/data/modules/motor.ko
++    # since STOCK_AUDIT step 2 #4 /lib/ld-uClibc.so.0 and libc.so.0 link into the app partition
++    if [ ! -e /lib/ld-uClibc.so.0 ]; then
++      echo "[sd] media: ERROR: the vendor C runtime is missing (/mnt/app/lib/uclibc): flash the app.sq that matches this rootfs" > /dev/console
++    else
++      case "$(readlink /lib/libc.so.0)" in
++        /mnt/app/*) echo "[sd] media: C runtime from the app partition: $(sed -n 1p /mnt/app/lib/uclibc/VERSION 2>/dev/null)" ;;
++      esac
++    fi
+     cd /mnt/app && ./enable_sensor
+     ;;
+ esac
+--- a/sdimage/overlay/etc/init.d/S99camera
++++ b/sdimage/overlay/etc/init.d/S99camera
+@@ -12,6 +12,8 @@
+       # setup mode (no Wi-Fi configured, e.g. after a factory reset): the video app waits,
+       # so it cannot scan or touch wlan0 while the setup hotspot runs
+       while [ ! -s /mnt/persist/cctv/wpa.conf ]; do sleep 5; done
++      # no C runtime (rootfs newer than the app partition, see S97media): do not restart in a loop
++      [ -e /lib/ld-uClibc.so.0 ] || { echo "[sd] main app NOT started: vendor C runtime missing" > /dev/console; exit 0; }
+       while true; do
+         # overlay timezone: POSIX TZ rule from camera.conf (re-read on every restart)
+         TZV=$(sed -n 's/^tz=//p' /mnt/persist/cctv/camera.conf 2>/dev/null | sed -n '$p')

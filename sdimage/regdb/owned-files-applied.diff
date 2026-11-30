@@ -1,0 +1,159 @@
+--- a/sdimage/build.sh
++++ b/sdimage/build.sh
+@@ -2,16 +2,22 @@
+ # Build the cctv-sd SD-boot image: stock rootfs + overlay, cloud/backdoor parts removed.
+ # Run inside WSL:   bash /mnt/c/cctv-1/sdimage/build.sh
+ # Output:           /mnt/c/cctv-1/sdimage/out/{zImage,rootfs.sq,SHA256SUMS}
++# Test builds:      OUT=<dir> WORK=<dir> bash /mnt/c/cctv-1/sdimage/build.sh
++#                   (both default to the paths above / below; only WORK/root is ever deleted)
+ set -euo pipefail
+ 
+ HERE=/mnt/c/cctv-1/sdimage
+ STOCK=/mnt/c/cctv-1/dump/sd
+-WORK="$HOME/cctv-sdimage"          # native ext4 keeps symlinks/modes intact
+-OUT="$HERE/out"
++WORK="${WORK:-$HOME/cctv-sdimage}" # native ext4 keeps symlinks/modes intact
++OUT="${OUT:-$HERE/out}"
+ R="$WORK/root"
+ MAX_INITRD=$((0x200000))           # stock bootarg_initrd_size (2 MiB)
+ 
+-rm -rf "$WORK"; mkdir -p "$WORK" "$OUT"
++for d in "$WORK" "$OUT"; do
++    case "$d" in /?*) ;; *) echo "ERROR: WORK and OUT must be absolute paths (got '$d')"; exit 1 ;; esac
++done
++[ "$OUT" = "$HERE/out" ] && [ "$WORK" = "$HOME/cctv-sdimage" ] || echo "== test build: OUT=$OUT WORK=$WORK"
++rm -rf "$R"; mkdir -p "$WORK" "$OUT"
+ unsquashfs -q -no-xattrs -d "$R" "$STOCK/rootfs.bin" >/dev/null
+ 
+ echo "== removing"
+@@ -25,6 +31,20 @@
+     if [ -e "$R/$f" ] || [ -L "$R/$f" ]; then rm -f "$R/$f"; echo "   - /$f"; fi
+ done
+ for f in "$R"/root/*.sh; do [ -e "$f" ] && rm -f "$f" && echo "   - /root/$(basename "$f")"; done
++# dead stock files (STOCK_AUDIT.md step 1 #4 + #5): firmware for a Wi-Fi chip this camera does not
++# have (rtl8192cu; nothing asks for it: the built-in 8188fu driver carries its own), a linker
++# script and a C library name that nothing loads (readelf over rootfs, app and data: no NEEDED
++# libc.so.1 and no libgcc_s.so, no such string either), the vendor banner (no login shows it), a
++# stale static mount table, the vendor rootfs version tag and a placeholder under the /run tmpfs
++# (no program or script names any of them)
++for f in lib/firmware/rtlwifi/rtl8192cufw_TMSC.bin lib/libgcc_s.so lib/libc.so.1 \
++         etc/motd etc/mtab etc/fs-version run/.keep; do
++    if [ -e "$R/$f" ] || [ -L "$R/$f" ]; then rm -f "$R/$f"; echo "   - /$f"; fi
++done
++if [ -d "$R/lib/firmware/rtlwifi" ]; then rmdir "$R/lib/firmware/rtlwifi"; echo "   - /lib/firmware/rtlwifi/"; fi
++# BusyBox reads /proc/mounts itself; uClibc falls back to /etc/mtab only when /proc/mounts fails
++ln -s /proc/mounts "$R/etc/mtab"
++echo "   ~ /etc/mtab -> /proc/mounts"
+ # BusyBox: replace the vendor's dynamic 1.27.2 with our static 1.38.0 (no network
+ # servers or logins compiled in). Old applet links are removed, new ones generated
+ # from the binary's own list; `route` is deliberately not linked (scripts call
+@@ -62,8 +82,6 @@
+ # the vendor app's C++ runtime now lives in the app partition (/mnt/app/lib)
+ rm -f "$R"/lib/libstdc++.so* "$R"/lib/libthread_db* "$R/linuxrc"
+ echo "   - /lib/libstdc++*, /lib/libthread_db*, /linuxrc (moved / not needed)"
+-: > "$R/etc/mdev.conf"             # no SD hotplug handler: the stock one formats cards
+-echo "   - /etc/mdev.conf rule (SD-card auto-format handler)"
+ mkdir -p "$R/mnt/persist"
+ 
+ echo "== overlay"
+@@ -77,6 +95,21 @@
+           "$R/usr/sbin/cctv-factory-reset" "$R/usr/sbin/cctv-ssh-confirm"
+ chmod 644 "$R/etc/inittab" "$R/etc/sd-image-version" "$R/etc/profile"
+ chmod 600 "$R/etc/shadow"
++chmod 644 "$R/etc/hostname" "$R/etc/hosts" "$R/etc/group" "$R/etc/mdev.conf"
++# no SD hotplug handler: the stock mdev rule ran a script that re-partitions and formats cards,
++# so the overlay ships an empty /etc/mdev.conf (no rules)
++[ -f "$R/etc/mdev.conf" ] && [ ! -s "$R/etc/mdev.conf" ] || { echo "ERROR: /etc/mdev.conf must be empty"; exit 1; }
++# the overlay's own S00devs / S01udev / S04gpio replace the stock ones (same names)
++for s in S00devs S01udev S04gpio; do
++    grep -q '^# cctv-sd' "$R/etc/init.d/$s" || { echo "ERROR: /etc/init.d/$s is still the stock script"; exit 1; }
++done
++
++echo "== wireless regulatory database (byte-exact copy; fetched and verified by regdb/build_regdb.sh)"
++( cd "$HERE/regdb" && sha256sum --quiet -c SHA256SUMS ) || { echo "ERROR: regdb/ does not match regdb/SHA256SUMS"; exit 1; }
++install -d "$R/lib/firmware"
++install -m 644 "$HERE/regdb/regulatory.db" "$HERE/regdb/regulatory.db.p7s" "$HERE/regdb/LICENSE.wireless-regdb" \
++        "$R/lib/firmware/"
++echo "   + /lib/firmware/{regulatory.db,regulatory.db.p7s,LICENSE.wireless-regdb} ($(sed -n 1p "$HERE/regdb/build-info.txt" | cut -d' ' -f1-2), ISC)"
+ 
+ echo "== kernel modules (byte-exact copy; built by kmod/build_kmod.sh, loaded by S97media)"
+ # cctv-sd's own GPL-2.0 motor.ko + gpio_driver.ko (STOCK_AUDIT.md step 2 #6, kmod/INTEGRATION.md).
+@@ -218,3 +251,10 @@
+ ( cd "$OUT" && sha256sum zImage rootfs.sq > SHA256SUMS )
+ echo "== done: rootfs.sq $size bytes (limit $MAX_INITRD)"
+ cat "$OUT/SHA256SUMS"
++# reminder while the rootfs step-1 changes (S00devs / S01udev / S04gpio, rcS, S97media, /etc files,
++# regdb) have not passed their RAM test on the camera yet; the marker file goes once they have
++if [ -e "$HERE/regdb/RAM-TEST-PENDING" ]; then
++    echo "== NOTE: this image contains the rootfs step-1 changes, NOT yet RAM-tested on the camera:"
++    echo "   RAM-test it (sdimage/V08_RAMTEST.md) before any flash. Without these changes:"
++    echo "   sdimage/release/v0.7/rootfs.sq. Delete sdimage/regdb/RAM-TEST-PENDING once the test passed."
++fi
+--- a/sdimage/overlay/etc/init.d/rcS
++++ b/sdimage/overlay/etc/init.d/rcS
+@@ -3,6 +3,21 @@
+ # (eFuse programming + Swann cloud agent start-up) are deliberately NOT run.
+ export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+ 
++# Hide the flash controller's raw command interface before anything else runs:
++# /proc/flash/regop/spinor (+ spinor.data) takes raw SPI-NOR commands - read, erase or program
++# any flash address, past the read-only partition flags. Nothing on the camera uses it.
++# /dev/null is bind-mounted over each file there: it reads as empty, writes go nowhere.
++# Linux only: U-Boot (recovery, sd_boot.py flash) never runs Linux, so it is not affected.
++# /dev is the kernel's devtmpfs ("devtmpfs: mounted" before init), so /dev/null exists here.
++for f in /proc/flash/regop/*; do
++    [ -f "$f" ] || continue
++    if [ -c /dev/null ] && mount -o bind /dev/null "$f" && [ -c "$f" ]; then
++        echo "[sd] raw flash interface hidden: $f"
++    else
++        echo "[sd] WARNING: raw flash interface NOT hidden: $f"
++    fi
++done
++
+ ifconfig lo up
+ echo "[sd] $(cat /etc/sd-image-version)"
+ # never stay halted: reboot 10 s after a kernel panic, and treat an oops as a panic
+--- a/sdimage/overlay/etc/init.d/S97media
++++ b/sdimage/overlay/etc/init.d/S97media
+@@ -1,10 +1,17 @@
+ #!/bin/sh
+-# cctv-sd: vendor media stack. Same module set, order and parameters as the vendor
+-# loader (/mnt/data/modules/load ipro8500rv11al -i -osmem 67, run by the stock
++# cctv-sd: vendor media stack. Same order and parameters as the vendor loader
++# (/mnt/data/modules/load ipro8500rv11al -i -osmem 67, run by the stock
+ # /mnt/app/scripts/S97mpp_drivers) - but efuse.sh (irreversible eFuse programming) is
+ # not run, and the MMZ window is computed with shell arithmetic: the vendor loader
+ # feeds "0x38000000" through awk, and BusyBox >= 1.34 awk no longer parses hex input,
+ # which yields a bogus MMZ base (media drivers then fail with "Mmz malloc failed").
++# Not loaded, although the vendor loader has them. They are named here without their SDK
++# prefix on purpose: a check that looks for module names in this file (build_parts.sh's did,
++# comments included) must not ask for their files, which may leave the data partition.
++#  - otp: OTP/eFuse access with a switch that enables OTP programming. It exports nothing,
++#    no module depends on it, and the vendor programs never open its /dev/otp or /proc/umap/otp.
++#  - pm, fb: they failed at every boot (pm needs lsadc, which is never loaded; fb needs a
++#    framebuffer core this kernel does not have), so they never ran.
+ 
+ MEM_START=$((0x38000000))   # DDR base
+ MEM_TOTAL=128               # MiB of DDR
+@@ -22,8 +29,8 @@
+     echo "[sd] media: MMZ $MMZ_START size $MMZ_SIZE"
+     insmod xm_osal.ko mmz_allocator=xmedia mmz=anonymous,0,$MMZ_START,$MMZ_SIZE \
+       || echo "[sd] media: xm_osal FAILED"
+-    for m in xm_common xm_pm xm_vgs xm_region xm_isp xm_vpss xm_vi xm_chnl xm_vedu xm_rc \
+-             xm_jpege xm_h264e xm_venc xm_vo xm_fb xm_cipher_drv xm_otp \
++    for m in xm_common xm_vgs xm_region xm_isp xm_vpss xm_vi xm_chnl xm_vedu xm_rc \
++             xm_jpege xm_h264e xm_venc xm_vo xm_cipher_drv \
+              xm_acomm xm_aio xm_ao xm_ai xm_aenc xm_adec xm_npu; do
+       insmod $m.ko || echo "[sd] media: $m FAILED"
+     done
+--- a/sdimage/overlay/etc/init.d/S08mdev
++++ b/sdimage/overlay/etc/init.d/S08mdev
+@@ -1,7 +1,7 @@
+ #!/bin/sh
+ # cctv-sd: populate /dev. /etc/mdev.conf is empty in this image, so the stock
+ # SD-card handler (which re-partitions and formats cards) never runs.
+-# /dev/pts (PTYs for SSH logins): the stock S01udev mounts devpts before us; make
++# /dev/pts (PTYs for SSH logins): S01udev mounts devpts before us; make
+ # sure it is there in any case (mdev -s creates /dev/ptmx from /sys).
+ 
+ case "$1" in

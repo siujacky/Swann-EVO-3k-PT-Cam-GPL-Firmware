@@ -1,0 +1,123 @@
+#!/bin/sh
+# cctv-sd vf test rootfs: vf-guard - watches the video of a vf boot (BusyBox ash). S99vf starts it
+# after vf-capture and vf-rtspd; S99vf stop ends it. Every VF_GUARD_PERIOD (5 s) it reads the two
+# status files (/run/vf/status/capture.json and rtspd.json, rewritten every 2 s): the video is up
+# when vf-capture says "running", its status and its main AND view frame counters moved since the
+# last look (same pid), and vf-rtspd says "running" with a status that moved. No clock is compared,
+# only the daemons' own counters, so a time jump (SNTP) cannot fool it.
+#   - first video: "[sd] vf: video up ..." (console + kernel log + /var/log/vf-guard.log)
+#   - camera.conf media=vf flash boots (mode "vf camera.conf media=vf"): the crash-guard file
+#     /mnt/persist/cctv/vf-trying (vf-media-mode) is removed only once the video is up and the
+#     camera has run 10 minutes (VF_GUARD_PASS_S); no video within VF_GUARD_FIRST_S (240 s) after
+#     the start, or none for VF_GUARD_DOWN_S (300 s) after it was up: the vendor app takes over in
+#     THIS boot (S99vf stop, /run/vf/vendor.lock, v0.8's S99camera.v08 start) and vf-trying stays,
+#     so the next boot is a vendor boot too (the one after tries vf again). A vf-capture that does
+#     not exit even after SIGKILL (stuck in the kernel) cannot be followed by the vendor app on the
+#     same hardware: then the camera reboots (VF_GUARD_REBOOT) into that vendor boot.
+#   - kernel command line (cctv_media=vf) and serial-console boots: someone is testing; it only
+#     reports ("no video for N s ... no fallback") and never stops the stack.
+RUN=/run/vf
+ST=$RUN/status
+TRY=/mnt/persist/cctv/vf-trying
+LOG=/var/log/vf-guard.log
+PERIOD=${VF_GUARD_PERIOD:-5}
+FIRST=${VF_GUARD_FIRST_S:-240}
+DOWN=${VF_GUARD_DOWN_S:-300}
+PASS=${VF_GUARD_PASS_S:-600}
+REBOOT=${VF_GUARD_REBOOT:-reboot}
+
+mkdir -p "$RUN" /var/log
+echo $$ > "$RUN/guard.pid"
+mode=$(cat "$RUN/media.mode" 2>/dev/null)
+case "$mode" in
+  "vf camera.conf media=vf") act=1 ;;
+  *) act=0 ;;
+esac
+
+up() { cut -d. -f1 /proc/uptime; }
+say() {
+  echo "[sd] vf: $*" >> /dev/console 2>/dev/null
+  echo "cctv-sd: vf: $*" >> /dev/kmsg 2>/dev/null
+  echo "$(up) $*" >> "$LOG"
+  echo "$*" > "$RUN/guard.state"
+}
+# jget <file> <key> [<after>]: the first value of "key": in a one-line JSON file (after the text
+# <after> when given), without quotes; empty when absent
+jget() {
+  awk -v k="\"$2\":" -v s="$3" '{
+    if (s != "") { i = index($0, s); if (!i) exit; $0 = substr($0, i + length(s)) }
+    i = index($0, k); if (!i) exit
+    v = substr($0, i + length(k))
+    if (substr(v, 1, 1) == "\"") { v = substr(v, 2); print substr(v, 1, index(v, "\"") - 1) }
+    else if (match(v, /^-?[0-9]+/)) print substr(v, 1, RLENGTH)
+    exit }' "$1" 2>/dev/null
+}
+
+p_cm=; p_rm=; p_mf=; p_vf=; p_pid=
+check() {                                       # why = "" when the video is up
+  c=$ST/capture.json; r=$ST/rtspd.json
+  cs=$(jget "$c" state); cm=$(jget "$c" mono_ms); cp=$(jget "$c" pid)
+  mf=$(jget "$c" frames '"main":'); vf=$(jget "$c" frames '"view":')
+  rs=$(jget "$r" state); rm=$(jget "$r" mono_ms)
+  why=
+  if [ "$cs" != running ]; then why="vf-capture ${cs:-has no status file}"
+  elif [ "$cm" = "$p_cm" ]; then why="vf-capture's status file is not rewritten"
+  elif [ "$cp" != "$p_pid" ]; then why="vf-capture (re)started"
+  elif [ "${mf:-0}" -le "${p_mf:-0}" ] || [ "${vf:-0}" -le "${p_vf:-0}" ]; then why="no new frames (main ${mf:-?}, view ${vf:-?})"
+  elif [ "$rs" != running ]; then why="vf-rtspd ${rs:-has no status file}"
+  elif [ "$rm" = "$p_rm" ]; then why="vf-rtspd's status file is not rewritten"
+  fi
+  p_cm=$cm; p_rm=$rm; p_mf=$mf; p_vf=$vf; p_pid=$cp
+}
+
+fallback() {
+  say "no video for $1 s ($2): the vendor app takes over for this boot"
+  rm -f "$RUN/guard.pid"
+  /etc/init.d/S99vf stop > /dev/null 2>&1
+  : > "$TRY" 2>/dev/null; sync
+  i=0
+  while pidof vf-capture > /dev/null && [ $i -lt 10 ]; do sleep 1; i=$((i + 1)); done
+  if pidof vf-capture > /dev/null; then
+    say "vf-capture does not exit (stuck in the kernel): rebooting - the next boot uses the vendor app"
+    $REBOOT
+    exit 0
+  fi
+  echo "vendor fallback (vf boot without video: $2)" > "$RUN/media.mode"
+  : > "$RUN/vendor.lock"
+  # S99camera made /tmp/booted only for the vf stack (no pan/tilt calibration by a vendor app started
+  # by hand); the vendor app now runs as in a v0.8 boot with this camera.conf
+  [ -e "$RUN/booted.vf" ] && rm -f /tmp/booted "$RUN/booted.vf"
+  /usr/libexec/cctv/S99camera.v08 start >> /dev/console 2>&1
+  exit 0
+}
+
+t0=$(up)
+bad_since=$t0
+seen=0
+said=
+while :; do
+  sleep "$PERIOD"
+  check
+  now=$(up)
+  if [ -z "$why" ]; then
+    if [ $seen = 0 ]; then
+      say "video up $((now - t0)) s after the start (vf-capture main + view frames, vf-rtspd running)"
+    elif [ -n "$said" ]; then
+      say "video up again after $((now - bad_since)) s"
+    fi
+    seen=1; bad_since=$now; said=
+    if [ $act = 1 ] && [ -e "$TRY" ] && [ "$now" -ge "$PASS" ]; then
+      rm -f "$TRY"; sync
+      say "crash guard passed (video up at $now s of uptime): the next boot is a vf boot again"
+    fi
+    continue
+  fi
+  gone=$((now - bad_since))
+  lim=$DOWN; [ $seen = 0 ] && lim=$FIRST
+  [ "$gone" -ge "$lim" ] || continue
+  [ $act = 1 ] && fallback "$gone" "$why"
+  if [ -z "$said" ]; then
+    say "no video for $gone s ($why) - ${mode:-vf} boot: no fallback, the stack keeps trying"
+    said=1
+  fi
+done

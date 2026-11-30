@@ -1,0 +1,8 @@
+#!/bin/sh
+# cctv-sd: no shell on the serial port in normal operation. A root shell is only
+# offered in maintenance mode, which has to be chosen in U-Boot (physical access):
+#   setenv bootarg_console ttyAMA0,115200; run bootcmd
+if grep -q 'console=ttyAMA0' /proc/cmdline; then
+  exec /bin/sh -l
+fi
+exec sleep 2147483647

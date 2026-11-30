@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>cctv-sd v0.8+ Camera Console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 -3 30 30'%3E%3Crect x='-3' y='-3' width='30' height='30' rx='7' fill='%231C1C1E'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='6.5' width='13' height='11' rx='2.5'/%3E%3Cpath d='M15.5 10.5l5-3v9l-5-3z'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="13" height="11" rx="2.5"/><path d="M15.5 10.5l5-3v9l-5-3z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M7 9.5l3 2.5-3 2.5M12.5 15H17"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 12.5V5A1.5 1.5 0 0 1 5 3.5h7.5l8 8-9 9z"/><circle cx="8" cy="8" r="1.4"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.3" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-net" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-2h12v2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16 7l2.5 2.5M14 9l2 2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.5l8-7 8 7M6.5 10v9.5h11V10"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19.5h14"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
+  <symbol id="i-swaph" viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></symbol>
+  <symbol id="i-swapv" viewBox="0 0 24 24"><path d="M7 17V5L4 8M17 7v12l3-3"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8.5"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5h4l5-4v13l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8.5h3l1.5-2.5h7L17 8.5h3a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5V10A1.5 1.5 0 0 1 4 8.5z"/><circle cx="12" cy="14" r="3.2"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="side" aria-label="Camera Navigation">
+    <div class="me">
+      <span class="badge"><svg class="ic" style="width:24px;height:24px;stroke-width:1.8"><use href="#i-video"/></svg></span>
+      <div style="min-width:0">
+        <p id="side_name" style="font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">cctv-sd</p>
+        <p class="subt" id="side_sub"></p>
+      </div>
+    </div>
+    <nav aria-label="Sections" style="display:flex;flex-direction:column;gap:2px">
+      <a class="nav" href="#live" data-route="live"><span class="tile" style="background:#1C1C1E"><svg class="ic"><use href="#i-video"/></svg></span>Live View &amp; Talk</a>
+      <a class="nav" href="#vf" data-route="vf"><span class="tile" style="background:#AF52DE"><svg class="ic"><use href="#i-spark"/></svg></span>Non-Vendor / VF</a>
+      <a class="nav" href="#camera" data-route="camera"><span class="tile" style="background:#8E8E93"><svg class="ic"><use href="#i-tag"/></svg></span>Camera</a>
+      <a class="nav" href="#time" data-route="time"><span class="tile" style="background:#636366"><svg class="ic"><use href="#i-clock"/></svg></span>Time</a>
+      <a class="nav" href="#more" data-route="more"><span class="tile" style="background:#0071E3"><svg class="ic"><use href="#i-globe"/></svg></span>More Settings</a>
+      <a class="nav" href="#system" data-route="system"><span class="tile" style="background:#5E5CE6"><svg class="ic"><use href="#i-chip"/></svg></span>System</a>
+      <a class="nav" href="#debug" data-route="debug"><span class="tile" style="background:#C04F0A"><svg class="ic"><use href="#i-pulse"/></svg></span>Debug &amp; ONVIF</a>
+    </nav>
+  </aside>
+
+  <main class="content">
+    <!-- ======================================================== LIVE -->
+    <section class="view" id="v_live" aria-label="Live View">
+      <header style="display:flex;flex-direction:column;gap:5px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="pill" id="online" role="status"><span class="dot"></span><span id="online_t">Connecting…</span></span>
+            <span class="pill warn" id="stack_pill" hidden><span id="stack_t"></span></span>
+          </div>
+          <span id="fw_top" style="font-size:14px;color:var(--sub)"></span>
+        </div>
+        <p id="eyebrow" style="font-size:12.5px;font-weight:600;letter-spacing:.04em;color:var(--sub);margin-top:4px;text-transform:uppercase"></p>
+        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <h1 id="cam_name" style="font-size:30px;line-height:36px;font-weight:700;overflow-wrap:anywhere">cctv-sd camera</h1>
+          <p class="subt" id="cam_sub" style="font-size:14px"></p>
+        </div>
+      </header>
+
+      <!-- LIVE VIDEO + 2-WAY AUDIO CARD -->
+      <section class="player-card" aria-label="Live video and 2-way talk">
+        <div class="video-stage" id="video_stage">
+          <video id="live_video" autoplay muted playsinline></video>
+          <img id="live_mjpeg" alt="Latest still" hidden>
+          <div class="video-hud-top">
+            <span class="hud-badge offline" id="stream_badge"><span class="live-dot"></span><span id="stream_meta">Connecting stream…</span></span>
+            <span class="hud-badge rec" id="rec_badge" hidden><span class="live-dot"></span><span id="rec_time">REC 0:00</span></span>
+          </div>
+          <div class="video-overlay-msg" id="video_overlay">
+            <p id="video_overlay_t" style="font-size:15px;font-weight:600">Connecting to RTSP stream…</p>
+            <button class="btn sm" id="btn_reconnect">Reconnect Stream</button>
+          </div>
+        </div>
+
+        <div class="player-toolbar">
+          <div class="toolbar-group">
+            <div class="seg stream-seg" role="group" aria-label="Video stream mode">
+              <button id="mode_sd" aria-pressed="true">View 960×720</button>
+              <button id="mode_hd" aria-pressed="false">Detail HD</button>
+              <button id="mode_still" aria-pressed="false">Stills</button>
+            </div>
+          </div>
+          <div class="toolbar-group">
+            <button class="btn sm sec" id="btn_snap" title="Save JPEG snapshot"><svg class="ic" style="width:16px;height:16px"><use href="#i-cam"/></svg>Snapshot</button>
+            <button class="btn sm sec" id="btn_rec" title="Record live clip"><svg class="ic" style="width:16px;height:16px"><use href="#i-dot"/></svg><span id="btn_rec_t">Record</span></button>
+            <button class="btn sm sec" id="btn_full" title="Fullscreen"><svg class="ic" style="width:16px;height:16px"><use href="#i-full"/></svg></button>
+          </div>
+        </div>
+
+        <div class="audio-bar">
+          <!-- Listen (Camera Mic -> Browser Speaker) -->
+          <div class="audio-pane">
+            <button class="btn sm sec" id="btn_listen" aria-pressed="false"><svg class="ic" style="width:16px;height:16px"><use href="#i-vol"/></svg><span id="btn_listen_t">Listen</span></button>
+            <input type="range" id="vol_listen" class="vol-slider" min="0" max="150" value="100" aria-label="Listen volume">
+            <div class="vu-wrap" title="Camera microphone level"><div class="vu-fill" id="vu_rx"></div></div>
+            <span class="subt" id="dbfs_rx" style="font-variant-numeric:tabular-nums;min-width:52px">– dBFS</span>
+          </div>
+          <!-- 2-Way Talk (Browser Mic -> ONVIF RTSP audioback -> Camera Speaker) -->
+          <div class="audio-pane" style="justify-content:flex-end">
+            <button class="btn sm" id="btn_ptt" title="Hold to talk into the room"><svg class="ic" style="width:16px;height:16px"><use href="#i-mic"/></svg><span id="btn_ptt_t">Hold to Talk</span></button>
+            <button class="btn sm sec" id="btn_talk_lock" aria-pressed="false" title="Hands-free continuous talk">Lock</button>
+            <button class="btn sm sec" id="btn_chime" title="Play a gentle chime in the room">Chime</button>
+            <div class="vu-wrap" title="Your microphone level"><div class="vu-fill talk" id="vu_tx"></div></div>
+          </div>
+        </div>
+        <div class="cell" style="min-height:38px;padding:6px 14px;border-top:1px solid var(--sep)">
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);cursor:pointer">
+            <input type="checkbox" id="half_duplex" checked> Half-duplex (auto-mute Listen while talking to prevent room echo)
+          </label>
+          <span class="subt grow" id="talk_status" style="text-align:right">Speaker quiet</span>
+        </div>
+        <div class="warn-banner" id="mic_secure_warn" hidden>
+          The microphone works only on <b>http://localhost</b> or <b>https://</b> pages. Open the gateway on this computer, or start it with <code>--https</code>.
+        </div>
+      </section>
+
+      <!-- GLANCE TILES -->
+      <section class="glance" aria-label="At a glance">
+        <div class="stat"><p class="kk"><svg class="ic"><use href="#i-wifi"/></svg>Wi-Fi</p><p class="vv" id="g_wifi">–</p><p class="subt" id="g_wifi2"></p></div>
+        <div class="stat"><p class="kk"><svg class="ic"><use href="#i-pulse"/></svg>Router</p><p class="vv" id="g_ping">–</p><p class="subt" id="g_ping2"></p></div>
+        <div class="stat"><p class="kk"><svg class="ic"><use href="#i-shield"/></svg>Watchdog</p><p class="vv" id="g_wd">–</p><p class="subt" id="g_wd2"></p></div>
+        <div class="stat"><p class="kk"><svg class="ic"><use href="#i-clock"/></svg>Clock</p><p class="vv" id="g_clock">–</p><p class="subt" id="g_clock2"></p></div>
+      </section>
+
+      <!-- PTZ + PRESETS GRID -->
+      <div class="live-grid">
+        <section>
+          <h2 class="hdr">Pan &amp; Tilt</h2>
+          <div class="group" style="padding:18px 14px 14px;display:flex;flex-direction:column;align-items:center;gap:12px">
+            <div class="dpad">
+              <button class="dbtn" style="top:4px;left:75px" data-m="up" aria-label="Tilt up"><svg class="ic"><use href="#i-up"/></svg></button>
+              <button class="dbtn" style="top:75px;left:4px" data-m="left" aria-label="Pan left"><svg class="ic"><use href="#i-left"/></svg></button>
+              <button class="dbtn" style="top:75px;left:146px" data-m="right" aria-label="Pan right"><svg class="ic"><use href="#i-right"/></svg></button>
+              <button class="dbtn" style="top:146px;left:75px" data-m="down" aria-label="Tilt down"><svg class="ic"><use href="#i-down"/></svg></button>
+              <button class="home" id="home" aria-label="Go to home position"><svg class="ic"><use href="#i-home"/></svg>Home</button>
+            </div>
+            <p class="subt" id="pos" style="font-variant-numeric:tabular-nums;text-align:center">Hold an arrow to move</p>
+            <div class="abs-row" style="width:100%">
+              <span class="subt">Speed</span>
+              <input type="range" id="ptz_speed" min="0.2" max="1.0" step="0.1" value="0.6">
+              <span class="val" id="ptz_speed_v">0.6</span>
+            </div>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--sub);cursor:pointer">
+              <input type="checkbox" id="ptz_keys"> Keyboard Arrows / WASD move
+            </label>
+          </div>
+          <div class="group" style="margin-top:12px">
+            <button class="rowbtn" id="set_home"><svg class="ic" style="width:19px;height:19px"><use href="#i-home"/></svg>Set Current Position as Home</button>
+            <button class="rowbtn" id="calib"><svg class="ic" style="width:19px;height:19px"><use href="#i-restart"/></svg>Calibrate Pan/Tilt</button>
+            <button class="rowbtn red" id="calib_abort" hidden><svg class="ic" style="width:19px;height:19px"><use href="#i-dot"/></svg>Abort Calibration</button>
+          </div>
+          <p class="msg" id="msg_ptz" role="status"></p>
+        </section>
+
+        <section style="display:flex;flex-direction:column;gap:16px">
+          <div>
+            <h2 class="hdr">PTZ Presets (ONVIF · Saved on Camera)</h2>
+            <div class="group">
+              <div class="presets-grid" id="presets_grid"></div>
+              <div class="abs-box" style="border-top:1px solid var(--sep)">
+                <p class="subt" style="font-weight:600">Absolute Position Move (ONVIF)</p>
+                <div class="abs-row"><span>Pan</span><input type="range" id="abs_pan" min="-1" max="1" step="0.05" value="0"><span class="val" id="abs_pan_v">0.00</span></div>
+                <div class="abs-row"><span>Tilt</span><input type="range" id="abs_tilt" min="-1" max="1" step="0.05" value="0"><span class="val" id="abs_tilt_v">0.00</span></div>
+                <div style="display:flex;gap:8px">
+                  <button class="btn sm" id="btn_abs_go">Move To Coordinates</button>
+                  <button class="btn sm sec" id="btn_abs_sync">Sync Sliders</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h2 class="hdr">Smart Features &amp; Detections</h2>
+            <div class="group">
+              <div class="cell"><div class="grow"><p class="title">Auto-tracking</p><p class="subt">Turns to follow a person (restarts video ~50 s)</p></div><button class="sw" id="tracking" role="switch" aria-checked="false" aria-label="Auto-tracking"></button></div>
+              <div class="cell"><div class="grow"><p class="title">Detection boxes</p><p class="subt">Draws boxes around people in the video</p></div><button class="sw" id="highlight" role="switch" aria-checked="false" aria-label="Detection boxes"></button></div>
+              <div class="chips" id="ev" aria-live="polite" style="border-top:1px solid var(--sep)"></div>
+            </div>
+            <p class="msg" id="msg_ev" role="status"></p>
+          </div>
+        </section>
+      </div>
+
+      <!-- STREAM & NON-VENDOR ENDPOINTS -->
+      <section>
+        <h2 class="hdr">For NVR and players</h2>
+        <div class="group">
+          <div class="cell"><div class="grow"><p class="title">RTSP · 960 × 720</p><p class="mono" id="rtsp"></p></div><button class="iconbtn" data-copy="rtsp" aria-label="Copy SD RTSP"><svg class="ic"><use href="#i-copy"/></svg></button></div>
+          <div class="cell"><div class="grow"><p class="title">RTSP · HD</p><p class="mono" id="rtsp_hd"></p></div><button class="iconbtn" data-copy="rtsp_hd" aria-label="Copy HD RTSP"><svg class="ic"><use href="#i-copy"/></svg></button></div>
+          <div class="cell"><div class="grow"><p class="title">ONVIF Device Service</p><p class="mono" id="url_onvif"></p></div><button class="iconbtn" data-copy="url_onvif" aria-label="Copy ONVIF URL"><svg class="ic"><use href="#i-copy"/></svg></button></div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ===================================================== VENDOR-FREE (VF) -->
+    <section class="view" id="v_vf" aria-label="Vendor-Free Controls" hidden>
+      <h1 class="large">Non-Vendor / VF Controls</h1>
+      <div class="card">
+        <span class="badge"><svg class="ic" style="width:22px;height:22px"><use href="#i-spark"/></svg></span>
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:14.5px;line-height:20px">
+          <p style="font-weight:600" id="vf_banner_t">Checking camera media stack…</p>
+          <p class="subt" id="vf_banner_sub">Settings of the vendor-free stack. Only what you change is saved.</p>
+        </div>
+      </div>
+      <div id="vf_groups" style="display:flex;flex-direction:column;gap:20px"></div>
+      <p class="msg" id="msg_vf" role="status"></p>
+    </section>
+
+    <!-- ===================================================== SETTINGS -->
+    <section class="view" id="v_settings" aria-label="Settings" hidden>
+      <h1 class="large" id="settings_title">Settings</h1>
+
+      <section id="p_camera" aria-label="Camera">
+        <h2 class="hdr">Camera</h2>
+        <div class="group icons">
+          <div class="cell"><span class="tile" style="background:#8E8E93"><svg class="ic"><use href="#i-video"/></svg></span><label class="lbl" for="name">Name</label><input id="name" class="field" maxlength="32" pattern="[a-z0-9\-]+" autocapitalize="off" spellcheck="false"></div>
+          <div class="cell"><span class="tile" style="background:#E8710A"><svg class="ic"><use href="#i-tag"/></svg></span><label class="lbl" for="label">Video label</label><input id="label" class="field" maxlength="24" placeholder="Model name"></div>
+          <div class="cell"><span class="tile" style="background:#0A7AFF"><svg class="ic"><use href="#i-globe"/></svg></span><label class="lbl" for="tz">Time zone</label><select id="tz" class="field"></select><svg class="ic" style="width:14px;height:14px;stroke-width:2.4;color:var(--sub)"><use href="#i-down"/></svg></div>
+          <button class="rowbtn" id="tzmine" hidden><span class="tile" style="background:transparent"></span><span id="tzmine_t"></span></button>
+          <div class="cell"><span class="tile" style="background:#C98A00"><svg class="ic"><use href="#i-bulb"/></svg></span><div class="grow"><p class="title">Status light</p><p class="subt">Off keeps the camera dark at night</p></div><button class="sw" id="led" role="switch" aria-checked="false" aria-label="Status light"></button></div>
+          <div class="cell"><span class="tile" style="background:#5E5CE6"><svg class="ic"><use href="#i-swaph"/></svg></span><p class="title grow">Invert pan</p><button class="sw" id="pan_invert" role="switch" aria-checked="false" aria-label="Invert pan"></button></div>
+          <div class="cell"><span class="tile" style="background:#5E5CE6"><svg class="ic"><use href="#i-swapv"/></svg></span><p class="title grow">Invert tilt</p><button class="sw" id="tilt_invert" role="switch" aria-checked="false" aria-label="Invert tilt"></button></div>
+          <div class="cell"><span class="tile" style="background:#3A3A3C"><svg class="ic"><use href="#i-restart"/></svg></span><label class="lbl" for="ptz_calibrate">Boot PTZ calibration</label><select id="ptz_calibrate" class="field"><option value="auto">onvifd once per boot (auto)</option><option value="app">Vendor app (app)</option><option value="off">Disabled (off)</option></select><svg class="ic" style="width:14px;height:14px;stroke-width:2.4;color:var(--sub)"><use href="#i-down"/></svg></div>
+        </div>
+        <p class="foot">The name also works as <b id="name_local">name.local</b>. Changing the video label or the time zone restarts the video for about a minute.</p>
+        <button class="btn" id="save_cam">Save Camera Settings</button><p class="msg" id="msg_cam" role="status"></p>
+      </section>
+
+      <section id="p_time" aria-label="Time">
+        <h2 class="hdr">Time</h2>
+        <div class="group">
+          <div class="cell"><p class="lbl grow">Camera time</p><p id="cam_time" style="color:var(--sub);text-align:right">–</p></div>
+          <div class="cell"><p class="lbl grow">Source</p><p id="time_src" style="color:var(--sub);text-align:right">–</p></div>
+          <div class="cell"><label class="lbl" for="ntp">Time server</label><input id="ntp" class="field" placeholder="The router" autocapitalize="off" spellcheck="false"></div>
+          <button class="rowbtn" id="sync_now">Set from this device</button>
+        </div>
+        <button class="btn" id="save_ntp">Save Time Server</button><p class="msg" id="msg_time" role="status"></p>
+      </section>
+
+      <section id="p_more" aria-label="More settings">
+        <h2 class="hdr">Network, Wi-Fi, password, SSH, backup</h2>
+        <div class="group">
+          <div class="cell"><div class="grow"><p class="title">Only on the camera’s own page</p><p class="mono"><a id="own_page" rel="noreferrer" target="_blank"></a></p></div></div>
+          <div class="cell"><p class="lbl grow">Wi-Fi</p><p id="cur_ssid" style="color:var(--sub)">–</p></div>
+          <div class="cell"><p class="lbl grow">Signal</p><p id="cur_sig" style="color:var(--sub);text-align:right"></p></div>
+        </div>
+        <p class="foot">The camera’s own RTSP server (port 554) has no login on v0.8: anyone on this network can watch, listen and play sound there. Neither a camera password nor this gateway changes that.</p>
+      </section>
+    </section>
+
+    <!-- ======================================================= SYSTEM -->
+    <section class="view" id="v_system" aria-label="System" hidden>
+      <h1 class="large">System</h1>
+      <section>
+        <h2 class="hdr">This camera</h2>
+        <div class="group">
+          <div class="cell"><p class="lbl grow">Firmware</p><p id="fw" style="color:var(--sub)">–</p></div>
+          <div class="cell"><p class="lbl grow">Running for</p><p id="up" style="color:var(--sub)">–</p></div>
+          <div class="cell"><p class="lbl grow">Watchdog</p><p id="wd" style="color:var(--sub);text-align:right">–</p></div>
+          <div class="cell"><p class="lbl grow">Free memory</p><p id="mem" style="color:var(--sub)">–</p></div>
+        </div>
+      </section>
+      <section>
+        <div class="group">
+          <button class="rowbtn" id="reboot"><svg class="ic" style="width:20px;height:20px"><use href="#i-restart"/></svg>Restart Camera</button>
+        </div>
+        <p class="msg" id="msg_sys" role="status"></p>
+      </section>
+      <section>
+        <h2 class="hdr">Factory reset</h2>
+        <div class="card">
+          <span class="badge"><svg class="ic" style="width:22px;height:22px"><use href="#i-dot"/></svg></span>
+          <div style="display:flex;flex-direction:column;gap:6px;font-size:14.5px;line-height:20px">
+            <p style="font-weight:600">Only at the camera</p>
+            <p>Hold the reset button for 10 seconds until the red light flashes, then let go. Every setting is erased and <b id="setup_ssid">CCTV-Setup</b> opens.</p>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ======================================================== DEBUG -->
+    <section class="view" id="v_debug" aria-label="Debug and ONVIF" hidden>
+      <h1 class="large">Debug &amp; ONVIF</h1>
+      <section><h2 class="hdr">Health</h2><div class="group" id="dbg_health"></div></section>
+      <section><h2 class="hdr">Privacy &amp; Call-Home Fencing</h2><div class="group" id="dbg_privacy"></div></section>
+      <section><h2 class="hdr">Gateway Media Streams</h2><div class="group" id="dbg_gw"></div></section>
+      <section>
+        <h2 class="hdr">ONVIF &amp; Non-Vendor Inspector</h2>
+        <div class="group">
+          <button class="rowbtn" id="btn_onvif_refresh"><svg class="ic" style="width:18px;height:18px"><use href="#i-restart"/></svg>Query ONVIF Services Now</button>
+          <pre id="onvif_json" style="margin-top:8px">(click to query ONVIF)</pre>
+        </div>
+      </section>
+      <section>
+        <h2 class="hdr">Logs</h2>
+        <div class="group">
+          <details class="log" open><summary>Recent detections<svg class="ic"><use href="#i-next"/></svg></summary><pre id="hist"></pre></details>
+          <details class="log"><summary>Settings file<svg class="ic"><use href="#i-next"/></svg></summary><pre id="conf"></pre></details>
+          <details class="log"><summary>Camera service log (onvifd)<svg class="ic"><use href="#i-next"/></svg></summary><pre id="olog"></pre></details>
+          <details class="log"><summary>Video app log<svg class="ic"><use href="#i-next"/></svg></summary><pre id="alog"></pre></details>
+          <details class="log"><summary>SSH log<svg class="ic"><use href="#i-next"/></svg></summary><pre id="slog"></pre></details>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="Sections">
+    <a class="tab" href="#live" data-route="live"><svg class="ic"><use href="#i-video"/></svg>Live</a>
+    <a class="tab" href="#vf" data-route="vf"><svg class="ic"><use href="#i-spark"/></svg>VF</a>
+    <a class="tab" href="#settings" data-route="settings"><svg class="ic"><use href="#i-sliders"/></svg>Settings</a>
+    <a class="tab" href="#system" data-route="system"><svg class="ic"><use href="#i-chip"/></svg>System</a>
+    <a class="tab" href="#debug" data-route="debug"><svg class="ic"><use href="#i-term"/></svg>Debug</a>
+  </nav>
+</div>
+
+<div class="scrim" id="sheet" hidden>
+  <div class="sheet" role="alertdialog" aria-labelledby="sheet_text"><p id="sheet_text"></p><button id="sheet_ok" class="red">OK</button></div>
+  <div class="sheet"><button id="sheet_cancel" style="font-weight:600">Cancel</button></div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

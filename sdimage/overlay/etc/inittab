@@ -1,0 +1,14 @@
+# cctv-sd: BusyBox init.
+::sysinit:/bin/mount -t tmpfs tmpfs /tmp
+::sysinit:/bin/mount -t tmpfs tmpfs /var
+::sysinit:/bin/mount -t tmpfs tmpfs /run
+::sysinit:/bin/mount -a
+::sysinit:/bin/hostname -F /etc/hostname
+::sysinit:/etc/init.d/rcS
+
+# Serial port: no shell unless maintenance mode (console=ttyAMA0) was chosen in U-Boot.
+::respawn:/sbin/maint-shell
+
+::restart:/sbin/init
+::ctrlaltdel:/sbin/reboot
+::shutdown:/bin/umount -a -r

@@ -1,0 +1,339 @@
+#!/bin/sh
+# cctv-sd network manager (v0.6)
+#
+#  * Station mode (normal): the home Wi-Fi from /mnt/persist/cctv/wpa.conf, DHCP or a
+#    fixed address. If the network is down the camera simply keeps retrying it - it
+#    never opens a hotspot on its own.
+#  * Setup mode: ONLY when there is no Wi-Fi configuration, i.e. after a factory reset
+#    (hold the camera's reset button 10 s - onvifd erases all settings and reboots).
+#    The camera then opens its own open hotspot "CCTV-Setup-XXXX" at 192.168.4.1 and
+#    onvifd serves the setup page (plus DHCP + captive-portal DNS for the phone) until
+#    a network has been entered and joined successfully.
+#
+#   /mnt/persist/cctv/wpa.conf       home network (PBKDF2 PSK, never the plaintext password)
+#   /mnt/persist/cctv/wpa.conf.try   a network to try (written by onvifd: setup page / web UI)
+#   /tmp/net_request                 onvifd -> us: "try" (new network) | "reload" (IP settings)
+#   /tmp/net_mode                    us -> onvifd: "station" | "connecting" | "setup"
+#   /tmp/net_last_error              us -> onvifd: shown on the setup page / web UI
+#   /tmp/gateway, /tmp/dns           router and DNS servers, for onvifd's time sync only
+#
+# LAN-only by default: the camera never gets a default route or DNS servers (nothing
+# on it can reach the internet) unless camera.conf says internet=1.
+P=/mnt/persist/cctv
+CONF=$P/camera.conf
+WPA=$P/wpa.conf
+IF=wlan0
+REQ=/tmp/net_request
+
+conf() { sed -n "s/^$1=//p" "$CONF" 2>/dev/null | sed -n '$p'; }
+log()  {
+  echo "[sd] net: $*" > /dev/console 2>/dev/null
+  echo "$(date '+%F %T') $*" >> /tmp/net.log
+  if [ "$(wc -c < /tmp/net.log)" -gt 32768 ]; then        # RAM log: keep the last 150 lines
+    tail -n 150 /tmp/net.log > /tmp/net.log.1 && mv /tmp/net.log.1 /tmp/net.log
+  fi
+}
+state()   { echo "$1" > /tmp/net_mode; }
+error()   { echo "$*" > /tmp/net_last_error; log "$*"; }
+request() { cat "$REQ" 2>/dev/null; }
+
+# Wi-Fi state from wpa_supplicant's control socket (/var/run/wpa_supplicant/wlan0), read with
+# cctv-wpa (one command, the reply on stdout). It fails at once (exit 3) while wpa_supplicant is
+# not running (yet): "not connected", like a radio that iwconfig showed as not associated. If it
+# does not answer within 3 s (exit 4), see associated().
+NL='
+'
+HX='[0-9A-Fa-f][0-9A-Fa-f]'
+WPA_LINK=           # bssid of the last COMPLETED station link ("" = not joined at the last check)
+WPA_MISS=           # 1 = the last check got no reply and still counted as joined
+wpa_status() { WPA_ST=$NL$(cctv-wpa -i $IF STATUS 2>/dev/null)$NL; }   # reply -> WPA_ST; status = cctv-wpa's
+wpa_field() {       # field $1 of that reply -> WPA_V ("" if it has none)
+  case $WPA_ST in *"$NL$1="*) WPA_V=${WPA_ST#*"$NL$1="}; WPA_V=${WPA_V%%"$NL"*} ;; *) WPA_V= ;; esac
+}
+associated() {      # joined to the router: wpa_state=COMPLETED with its bssid (keys installed)
+  wpa_status; WPA_RC=$?
+  # No reply (4: none within 3 s, 5: another error) just after a joined check: still joined, once
+  # (iwconfig asked the driver and never depended on wpa_supplicant answering); a second one in a
+  # row is "not joined". "Not running" (3) never counts as joined.
+  case $WPA_RC in
+    4|5) if [ -n "$WPA_LINK" ] && [ -z "$WPA_MISS" ]; then
+           WPA_MISS=1; log "no reply from wpa_supplicant (cctv-wpa exit $WPA_RC) - still counted as joined"
+           return 0
+         fi ;;
+  esac
+  WPA_MISS=
+  [ $WPA_RC = 0 ] || { WPA_LINK=; return 1; }
+  wpa_field mode; [ "$WPA_V" = AP ] && { WPA_LINK=; return 1; }      # our own hotspot: no router
+  wpa_field bssid
+  case $WPA_V in $HX:$HX:$HX:$HX:$HX:$HX) ;; *) WPA_V= ;; esac
+  [ "$WPA_V" = 00:00:00:00:00:00 ] && WPA_V=
+  WPA_B=$WPA_V; wpa_field wpa_state
+  case $WPA_V in
+    COMPLETED) [ -n "$WPA_B" ] && { WPA_LINK=$WPA_B; return 0; } ;;
+    # that link's keys being renewed (shown for a moment between two COMPLETED; iwconfig saw the
+    # association all along): still joined - no reconnect for it
+    4WAY_HANDSHAKE|GROUP_HANDSHAKE) [ -n "$WPA_B" ] && [ "$WPA_B" = "$WPA_LINK" ] && return 0 ;;
+  esac
+  WPA_LINK=; return 1
+}
+has_ip()     { ifconfig $IF 2>/dev/null | grep -q "inet addr"; }
+gw_reachable() {   # ARP-level check: routers that ignore ping still answer ARP
+  g=$(cat /tmp/gateway 2>/dev/null); [ -n "$g" ] || return 1
+  ping -c 1 -W 2 "$g" >/dev/null 2>&1 && return 0
+  grep -q "^$g .* 0x2 " /proc/net/arp
+}
+
+# Router health, every station-loop pass (10 s): one ping, a 30-result history (5 minutes) for
+# the web page (/tmp/net_ping), and recovery of a link that looks connected but carries no
+# traffic. A router that never answered a ping is never used as a reason to reconnect.
+PING_OK_EVER=; PING_FAILS=0; PING_HIST=
+ping_router() {
+  g=$(cat /tmp/gateway 2>/dev/null); [ -n "$g" ] || return 0
+  t=$(ping -c 1 -W 2 "$g" 2>/dev/null | sed -n 's/.*time=\([0-9.]*\) *ms.*/\1/p' | sed -n '1p')
+  if [ -n "$t" ]; then PING_OK_EVER=1; PING_FAILS=0; PING_LOSSES=0; r=1; else PING_FAILS=$((PING_FAILS + 1)); r=0; t=-; fi
+  PING_HIST="$PING_HIST$r"
+  [ ${#PING_HIST} -gt 30 ] && PING_HIST=${PING_HIST:1}
+  lost=$(printf %s "$PING_HIST" | tr -cd 0 | wc -c)
+  echo "gateway=$g last_ms=$t sent=${#PING_HIST} lost=$lost fails_in_row=$PING_FAILS answered_before=${PING_OK_EVER:-0}" > /tmp/net_ping
+}
+
+# The router has not answered for 3 minutes although Wi-Fi looks connected. $1 = how many times in a
+# row this happened (back to 0 as soon as the router answers again).
+# Reconnecting clears a stale association, but not a wedged Wi-Fi driver: only a reboot clears that,
+# at the cost of about a minute without video. If the router itself is broken, a reboot cannot help,
+# and an unlimited "reboot after N" would reboot the camera every few minutes.
+router_lost() {
+  error "Router stopped answering for 3 minutes while Wi-Fi looked connected - reconnecting ($1)"
+  wpa_start "$WPA"; ip_started=; wait_link 30
+  # TODO(you): escalation policy - e.g. after N losses in a row: log it, sync, reboot (and cap it)
+}
+
+contain() {        # undo any default route / DNS something else added
+  [ "$(conf internet)" = 1 ] && return
+  while busybox route del default 2>/dev/null; do :; done
+  [ -s /etc/resolv.conf ] && : > /etc/resolv.conf
+}
+
+# camera name: camera.conf name=, else "cctv-" + the last 4 hex digits of the MAC (same rule in onvifd)
+name() { n=$(conf name); [ -n "$n" ] || n="cctv-$(tr -d ':\n' < /sys/class/net/$IF/address | tail -c 4)"; echo "$n"; }
+
+stop_all() {
+  killall udhcpc wpa_supplicant 2>/dev/null
+  ap_stop
+  sleep 1
+  ifconfig $IF 0.0.0.0 2>/dev/null
+}
+
+# ------------------------------------------------------------------ station mode
+wpa_start() {      # $1 = wpa.conf to use
+  WPA_LINK=; WPA_MISS=          # a new wpa_supplicant has joined nothing yet
+  killall wpa_supplicant 2>/dev/null; sleep 1
+  { echo "ctrl_interface=/var/run/wpa_supplicant"; grep -v '^ctrl_interface=' "$1"; } > /tmp/wpa.conf
+  chmod 600 /tmp/wpa.conf
+  ifconfig $IF up
+  wpa_supplicant -B -D nl80211 -i $IF -c /tmp/wpa.conf >/dev/null 2>&1 || \
+    wpa_supplicant -B -D wext -i $IF -c /tmp/wpa.conf >/dev/null 2>&1
+}
+
+ip_start() {       # DHCP or fixed address, per camera.conf
+  killall udhcpc 2>/dev/null
+  hostname "$(name)"
+  if [ "$(conf net_mode)" = static ] && [ -z "$STATIC_FAILED" ]; then
+    ifconfig $IF "$(conf ip)" netmask "$(conf mask)" up
+    echo "$(conf gw)" > /tmp/gateway
+    echo "$(conf dns)" > /tmp/dns
+    if [ "$(conf internet)" = 1 ]; then
+      busybox route add default gw "$(conf gw)" dev $IF 2>/dev/null
+      echo "nameserver $(conf dns)" > /etc/resolv.conf
+    fi
+    log "fixed address $(conf ip)"
+  else
+    udhcpc -i $IF -b -t 5 -T 3 -A 5 -x hostname:"$(name)" -p /var/run/udhcpc.pid \
+      -s /etc/udhcpc-lan.script >/dev/null 2>&1
+  fi
+}
+
+# Wait up to $1 s for association + address. 0 = connected, 1 = timeout, 2 = new request.
+wait_link() {
+  i=0
+  while [ $i -lt "$1" ]; do
+    if associated; then
+      [ -n "$ip_started" ] || { ip_start; ip_started=1; }
+      has_ip && return 0
+    fi
+    [ -n "$(request)" ] && return 2
+    sleep 1; i=$((i + 1))
+  done
+  return 1
+}
+
+# Try $P/wpa.conf.try: keep it if the camera joins and gets an address, else drop it.
+try_network() {
+  state connecting
+  ssid=$(sed -n 's/^#ssid=//p' $P/wpa.conf.try | sed -n '1p')
+  [ -n "$ssid" ] || ssid="(saved network)"
+  log "trying network \"$ssid\""
+  stop_all; ip_started=; STATIC_FAILED=
+  wpa_start $P/wpa.conf.try
+  wait_link 75; rc=$?
+  if [ $rc = 0 ]; then
+    if [ ! -s "$WPA" ] && [ -x /usr/libexec/cctv/cctv-speak ] && [ -f /usr/share/cctv/voice/connected.ulaw ]; then
+      /usr/libexec/cctv/cctv-speak /usr/share/cctv/voice/connected.ulaw </dev/null >/dev/null 2>&1 || true
+    fi
+    mv $P/wpa.conf.try "$WPA"; chmod 600 "$WPA"; sync
+    rm -f /tmp/net_last_error
+    log "joined \"$ssid\" - saved"
+    return 0
+  fi
+  [ $rc = 2 ] && return 1      # superseded by a newer request: keep its wpa.conf.try
+  if associated; then error "Joined \"$ssid\" but got no IP address from its router"
+  else error "Could not join \"$ssid\" - check the password, or move the camera closer to the router"; fi
+  rm -f $P/wpa.conf.try; sync
+  return 1
+}
+
+station_mode() {
+  state connecting
+  stop_all; ip_started=; STATIC_FAILED=
+  PING_OK_EVER=; PING_FAILS=0; PING_HIST=; PING_LOSSES=0; rm -f /tmp/net_ping
+  wpa_start "$WPA"
+  wait_link 40
+  gw_bad=0
+  while true; do
+    case "$(request)" in try|reload) return ;; esac
+    contain
+    if has_ip && associated; then
+      state station
+      ping_router
+      if [ -n "$PING_OK_EVER" ] && [ $PING_FAILS -ge 18 ]; then
+        PING_LOSSES=$((PING_LOSSES + 1))
+        router_lost $PING_LOSSES
+        PING_FAILS=0
+        sleep 10; continue
+      fi
+      if [ "$(conf net_mode)" = static ] && [ -z "$STATIC_FAILED" ]; then
+        if gw_reachable; then gw_bad=0; else gw_bad=$((gw_bad + 10)); fi
+        if [ $gw_bad -ge 180 ]; then
+          STATIC_FAILED=1
+          error "Fixed address $(conf ip) cannot reach the router $(conf gw) - using DHCP until restart"
+          ip_start
+        fi
+      fi
+    else
+      state connecting         # never a hotspot here: keep trying the home network
+      if associated; then      # with an address, the check above failed in passing: nothing to do
+        has_ip || { log "associated but no address - restarting the IP setup"; ip_start; }
+      else
+        log "not associated - restarting Wi-Fi"; wpa_start "$WPA"; ip_started=; wait_link 30
+      fi
+    fi
+    sleep 10
+  done
+}
+
+# ------------------------------------------------------------------ setup mode
+# ap_start / ap_stop: the camera's own open hotspot "CCTV-Setup-XXXX" on $IF at
+# 192.168.4.1/24. The RTL8188FU driver does AP mode itself (cfg80211, AP SME) and the
+# wpa_supplicant (2.12, sdimage/wpa) has AP support (mode=2) - the same way the stock firmware ran
+# its pairing hotspot. The radio is either a hotspot or a client, never both at once.
+# Open like the stock pairing AP: it only exists after a factory reset at the camera.
+AP_PID=/var/run/wpa_ap.pid
+ap_ssid() { echo "CCTV-Setup-$(tr -d ':\n' < /sys/class/net/$IF/address | tail -c 4 | tr 'a-f' 'A-F')"; }
+ap_up() {           # the hotspot is on the air: mode=AP and wpa_state=COMPLETED
+  wpa_status || return 1
+  wpa_field mode; [ "$WPA_V" = AP ] || return 1
+  wpa_field wpa_state; [ "$WPA_V" = COMPLETED ]
+}
+ap_state() { wpa_status; wpa_field mode; WPA_B=$WPA_V; wpa_field wpa_state; echo "mode=${WPA_B:-none} wpa_state=${WPA_V:-none}"; }
+ap_start() {
+  ssid=$(ap_ssid)
+  printf 'ctrl_interface=/var/run/wpa_supplicant\nnetwork={\n\tssid="%s"\n\tmode=2\n\tfrequency=2437\n\tkey_mgmt=NONE\n}\n' \
+    "$ssid" > /tmp/wpa-ap.conf
+  killall wpa_supplicant 2>/dev/null; sleep 1
+  ifconfig $IF 0.0.0.0 up
+  wpa_supplicant -B -D nl80211 -i $IF -c /tmp/wpa-ap.conf -P $AP_PID >/dev/null 2>&1
+  i=0
+  until ap_up || [ $i -ge 15 ]; do sleep 1; i=$((i + 1)); done
+  ifconfig $IF 192.168.4.1 netmask 255.255.255.0 up
+  log "setup hotspot \"$ssid\" $(ap_state)"
+}
+ap_alive() { [ -f $AP_PID ] && kill -0 "$(cat $AP_PID)" 2>/dev/null; }
+ap_stop() {
+  [ -f $AP_PID ] && kill "$(cat $AP_PID)" 2>/dev/null
+  rm -f $AP_PID
+  ifconfig $IF 0.0.0.0 2>/dev/null
+}
+
+scan_networks() {  # station-mode scan for the setup page's network list (onvifd reads it)
+  state scanning
+  stop_all
+  rm -f /tmp/scan_done
+  printf 'ctrl_interface=/var/run/wpa_supplicant\n' > /tmp/wpa-scan.conf
+  ifconfig $IF up
+  wpa_supplicant -B -D nl80211 -i $IF -c /tmp/wpa-scan.conf >/dev/null 2>&1
+  i=0
+  while [ $i -lt 15 ] && [ ! -f /tmp/scan_done ]; do sleep 1; i=$((i + 1)); done
+  killall wpa_supplicant 2>/dev/null; sleep 1
+}
+
+setup_mode() {     # until a network has been entered on the setup page
+  scan_networks
+  state setup
+  stop_all
+  log "no Wi-Fi configured - setup hotspot up"
+  ap_start
+  if [ -x /usr/libexec/cctv/cctv-speak ] && [ -f /usr/share/cctv/voice/setup_mode.ulaw ]; then
+    /usr/libexec/cctv/cctv-speak /usr/share/cctv/voice/setup_mode.ulaw </dev/null >/dev/null 2>&1 &
+  fi
+  t=0
+  while true; do
+    [ "$(request)" = try ] && [ -s $P/wpa.conf.try ] && { ap_stop; return; }
+    sleep 2; t=$((t + 2))
+    if [ $((t % 20)) = 0 ] && ! ap_alive; then log "setup hotspot stopped - restarting it"; ap_start; fi
+  done
+}
+
+# ------------------------------------------------------------------ image without cctv-wpa
+# An image built from this overlay but without tools-c's sdimage/build.sh hunk has no
+# /usr/sbin/cctv-wpa and still has the stock /bin/iwconfig: then the v0.7 checks (iwconfig asks
+# the driver), so that such an image still joins Wi-Fi. An image built with the hunk has cctv-wpa
+# and no iwconfig, and never uses them. Remove this block (and the lines marked "v0.7 fallback" in
+# the start-up code) once v0.8 is accepted.
+if command -v cctv-wpa >/dev/null 2>&1; then
+  WIFI_CHECK=cctv-wpa
+elif command -v iwconfig >/dev/null 2>&1; then                                                    # v0.7 fallback
+  WIFI_CHECK=iwconfig                                                                             # v0.7 fallback
+  associated() { iwconfig $IF 2>/dev/null | grep -q "Access Point: [0-9A-Fa-f][0-9A-Fa-f]:"; }   # v0.7 fallback
+  ap_up() { iwconfig $IF 2>/dev/null | grep -q 'Mode:Master'; }                                 # v0.7 fallback
+  ap_state() { iwconfig $IF 2>/dev/null | grep -o 'Mode:[A-Za-z-]*'; }                          # v0.7 fallback
+else
+  WIFI_CHECK=none
+fi
+
+# ------------------------------------------------------------------ main loop
+main() {
+  sleep 12   # let the vendor app finish probing wlan0 at start-up
+  while true; do
+    r=$(request); rm -f $REQ
+    if [ "$r" = try ] && [ -s $P/wpa.conf.try ]; then
+      try_network && { station_mode; continue; }
+      [ -s "$WPA" ] && { station_mode; continue; }   # failed: back to the old network
+      setup_mode; continue                          # no old network: setup page again (with the error)
+    fi
+    if [ -s "$WPA" ]; then station_mode; else setup_mode; fi
+  done
+}
+
+case "$1" in
+  start)
+    rm -f $REQ /tmp/net_last_error
+    hostname "$(name)"
+    case $WIFI_CHECK in
+      iwconfig) log "cctv-wpa missing (image built without tools-c): Wi-Fi checks use iwconfig, as in v0.7" ;;  # v0.7 fallback
+      none) log "ERROR: neither cctv-wpa nor iwconfig - the Wi-Fi state cannot be read" ;;                      # v0.7 fallback
+    esac
+    ( while true; do main; log "manager loop exited - restarting"; sleep 5; done ) &
+    echo "[sd] network manager started"
+    ;;
+esac
+exit 0

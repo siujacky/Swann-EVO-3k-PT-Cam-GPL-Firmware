@@ -1,0 +1,98 @@
+# code_compare.py syms: symbols of ld-uClibc-1.0.48.so from the unstripped build
+sha256 fe245708aec9682675f50c18091271ac464fd687b791d4fa5378057247d6793c
+S .hash 000000d4 310
+S .gnu.hash 000003e4 364
+S .dynsym 00000748 460
+S .dynstr 00000ba8 4aa
+S .rel.dyn 00001054 120
+S .text 00001180 4b80
+S .rodata 00005d00 476
+S .fini_array 00007ebc 4
+S .data.rel.ro 00007ec0 4
+S .dynamic 00007ec4 a8
+S .got 00007f6c 94
+S .data 00008000 8
+S .bss 00008008 1d8
+F 000011e8 80 L _start
+F 00001238 24 L __GI__dl_initial_error_catch_tsd
+F 00001294 12 L __GI__dl_debug_state
+F 00001294 12 G _dl_debug_state
+F 000013cc 72 G _dl_realloc
+F 00001414 200 L _dl_next_tls_modid
+F 000014dc 304 L _dl_determine_tlsoffset
+F 0000160c 64 G _dl_get_tls_static_info
+F 0000164c 324 G _dl_allocate_tls_init
+F 00001790 60 G _dl_run_init_array
+F 000017cc 48 G _dl_app_init_array
+F 000017fc 60 G _dl_run_fini_array
+F 00001838 48 G _dl_app_fini_array
+F 00001868 100 G _dl_getenv
+F 000018cc 132 G _dl_unsetenv
+F 00001950 68 G _dl_free
+F 00001994 176 G _dl_deallocate_tls
+F 00001a44 604 G _dl_find_hash
+F 00001ca0 984 G _dl_dprintf
+F 00002078 196 L _dl_nothread_init_static_tls
+F 0000213c 200 G _dl_linux_resolver
+F 0000234c 56 G _dl_parse_lazy_relocation_information
+F 00002384 44 G _dl_parse_relocation_information
+F 000023b0 488 G _dl_fixup
+F 00002598 320 G _dl_malloc
+F 000026d8 104 G _dl_calloc
+F 00002740 120 L __GI__dl_tls_setup
+F 00002740 120 G _dl_tls_setup
+F 00002804 600 G _dl_update_slotinfo
+F 00002a5c 232 L _dl_try_allocate_static_tls
+F 00002b44 144 G _dl_memalign
+F 00002bd4 160 L _dl_allocate_tls_storage
+F 00002c74 40 G _dl_allocate_tls
+F 00002c9c 292 L __GI_init_tls
+F 00002c9c 292 G init_tls
+F 00002e20 84 L _dl_allocate_static_tls
+F 00003080 252 G _dl_add_to_slotinfo
+F 0000317c 372 G __tls_get_addr
+F 000032f0 188 G _dl_protect_relro
+F 000033ac 64 G _dl_strdup
+F 00003498 240 G _dl_add_elf_hash_table
+F 000036b4 328 G _dl_parse_dynamic_info
+F 000037fc 2768 G _dl_load_elf_shared_library
+F 0000452c 684 G _dl_load_shared_library
+F 000047d8 4516 G _dl_get_ready_to_run
+F 00005cc4 12 G load_vdso
+F 00005cd0 8 L __aeabi_read_tp
+F 00005ce0 32 L _dl_linux_resolve
+M 00005d00 d
+M 00006122 d
+O 00007ec0 4 __stack_chk_guard
+O 00008000 4 _dl_secure
+O 00008004 4 _dl_progname
+O 00008028 4 __libc_stack_end
+O 00008030 4 _dl_handles
+O 00008034 4 _dl_symbol_tables
+O 00008038 4 _dl_ldsopath
+O 0000803c 4 _dl_loaded_modules
+O 00008040 4 _dl_skip_args
+O 00008044 4 _dl_malloc_function
+O 00008048 4 _dl_debug_addr
+O 0000804c 4 _dl_pagesize
+O 00008050 4 _dl_errno
+O 00008054 4 _dl_preload
+O 00008058 4 _dl_library_path
+O 0000805c 4 _dl_free_function
+O 00008060 4 _dl_memalign_function
+O 00008064 4 _dl_realloc_function
+O 00008068 4 _dl_calloc_function
+O 0000806c 4 _dl_internal_error_number
+O 00008070 4 _dl_error_number
+O 00008074 4 _dl_tls_static_used
+O 00008078 4 _dl_tls_static_align
+O 0000807c 4 _dl_tls_max_dtv_idx
+O 00008080 4 _dl_tls_static_size
+O 00008084 4 _dl_tls_dtv_slotinfo_list
+O 00008088 4 _dl_error_catch_tsd
+O 0000808c 320 _dl_auxvt
+O 000081cc 4 _dl_tls_generation
+O 000081d0 4 _dl_initial_dtv
+O 000081d4 4 _dl_init_static_tls
+O 000081d8 4 _dl_tls_static_nelem
+O 000081dc 1 _dl_tls_dtv_gaps

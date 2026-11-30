@@ -1,0 +1,45 @@
+# sdimage/assets/tests/test_rootfs_check.sh: against the file with sha256 e7f5175bb7e80f2e6f2a859184c67e9d8b4e1851800552633198bce44d667bf6
+--- a/sdimage/assets/tests/test_rootfs_check.sh
++++ b/sdimage/assets/tests/test_rootfs_check.sh
+@@ -52,17 +52,26 @@
+ mksquashfs "$T/pc_app" "$T/pc/app.sq" "${MKSQ[@]}" >/dev/null
+ grep -v ' enable_sensor$' "$PARTS/MANIFEST.app" > "$T/pc/MANIFEST.app"
+ cp "$PARTS/data.sq" "$PARTS/MANIFEST.data" "$T/pc/"
+-# a base as with enable_sensor diff B: S97media runs /usr/sbin/enable_sensor
+-unpack "$BASE" "$T/bb"
+-sed -i 's#^    cd /mnt/app && ./enable_sensor$#    /usr/sbin/enable_sensor#' "$T/bb/etc/init.d/S97media"
+-grep -q '^    /usr/sbin/enable_sensor$' "$T/bb/etc/init.d/S97media" || { say "   FAIL fixture: base S97media has no enable_sensor line"; exit 2; }
+-printf '#!/bin/sh\nexit 0\n' > "$T/bb/usr/sbin/enable_sensor"; chmod 755 "$T/bb/usr/sbin/enable_sensor"
++# a base as with enable_sensor diff B (S97media runs its own enable_sensor) and one as before it
++# (S97media runs /mnt/app/enable_sensor), each made from whichever of the two the base is
++unpack "$BASE" "$T/bb"; unpack "$BASE" "$T/bv"
++if grep -q '^    cd /mnt/app && ./enable_sensor$' "$T/bb/etc/init.d/S97media"; then
++  sed -i 's#^    cd /mnt/app && ./enable_sensor$#    /usr/sbin/enable_sensor#' "$T/bb/etc/init.d/S97media"
++  grep -q '^    /usr/sbin/enable_sensor$' "$T/bb/etc/init.d/S97media" || { say "   FAIL fixture: base S97media has no enable_sensor line"; exit 2; }
++  printf '#!/bin/sh\nexit 0\n' > "$T/bb/usr/sbin/enable_sensor"; chmod 755 "$T/bb/usr/sbin/enable_sensor"
++else
++  grep -qE '^ +(/[A-Za-z0-9._-]+)+/enable_sensor$' "$T/bb/etc/init.d/S97media" || { say "   FAIL fixture: base S97media runs no enable_sensor"; exit 2; }
++  sed -i 's#^    insmod /mnt/data/modules/motor.ko$#&\n    cd /mnt/app \&\& ./enable_sensor#' "$T/bv/etc/init.d/S97media"
++  grep -q '^    cd /mnt/app && ./enable_sensor$' "$T/bv/etc/init.d/S97media" || { say "   FAIL fixture: vendor line not added"; exit 2; }
++  say "   the base runs its own enable_sensor (diff B): T3 uses a copy that also runs the vendor tool"
++fi
+ mksquashfs "$T/bb" "$T/base_b.sq" "${MKSQ[@]}" >/dev/null
++mksquashfs "$T/bv" "$T/base_v.sq" "${MKSQ[@]}" >/dev/null
+ # a base with an S81mount_fs of unknown origin
+ unpack "$BASE" "$T/bu"; printf '# a local change\n' >> "$T/bu/etc/init.d/S81mount_fs"
+ mksquashfs "$T/bu" "$T/base_u.sq" "${MKSQ[@]}" >/dev/null
+ mkdir -p "$T/pn"; cp "$PARTS/app.sq" "$PARTS/data.sq" "$T/pn/"
+-rm -rf "$T/bb" "$T/bu" "$T/pc_app"
++rm -rf "$T/bb" "$T/bv" "$T/bu" "$T/pc_app"
+ say "   ready"
+ 
+ t1() {   # <script>
+@@ -97,7 +106,7 @@
+ }
+ t3() {
+   local s=$1 log=$T/t3.log
+-  if bash "$s" "$BASE" "$T/pc" "$T/t3.sq" > "$log" 2>&1; then bad "T3 app.sq without enable_sensor accepted under a base that runs /mnt/app/enable_sensor"; return 1; fi
++  if bash "$s" "$T/base_v.sq" "$T/pc" "$T/t3.sq" > "$log" 2>&1; then bad "T3 app.sq without enable_sensor accepted under a base that runs /mnt/app/enable_sensor"; return 1; fi
+   grep -q 'MISSING S97media: /mnt/app/enable_sensor' "$log" || { sed 's/^/     /' "$log"; bad "T3 refused, but not for /mnt/app/enable_sensor"; return 1; }
+   ok "T3 refused: $(grep -m1 MISSING "$log" | sed 's/^ *//')"
+ }

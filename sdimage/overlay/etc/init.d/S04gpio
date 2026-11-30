@@ -1,0 +1,71 @@
+#!/bin/sh
+# cctv-sd: board GPIOs at boot (replaces the stock S04gpio). HARDWARE-CRITICAL: no Wi-Fi without
+# GPIO 4 and the MAC step. The same pins in the same order with the same values and waits as
+# stock; each pin is exported, set and unexported again exactly like the stock set_gpio():
+#    4 Wi-Fi power (out 0), 1 s, then wlan0's MAC from the U-Boot environment, 2 s,
+#   17 speaker (out 0), 16 reset/pairing button (in), 20 IR LED (out 0),
+#   23 / 24 IR-cut (out 0, 0.5 s each), 19 red LED (out 0), 21 blue LED (out 0).
+# Must run before S97media: once gpio_driver.ko is loaded, the vendor driver owns the IRQ on
+# GPIO 16 (and onvifd leaves a pin that already reads "in" alone).
+# Left out on purpose (no effect on the hardware):
+#  - the stock write of a value to GPIO 16 after making it an input: the kernel refuses that
+#    (EPERM: "write error: Operation not permitted" at every boot), so nothing ever writes a
+#    value to the button pin now;
+#  - the stock devmem pin-mux helpers (pwm_to_gpio, gpio_to_pwm, set_pin_function): defined but
+#    never called (their calls were commented out).
+
+set_gpio() {
+  echo $1 > /sys/class/gpio/export
+  echo $2 > /sys/class/gpio/gpio$1/direction
+  [ "$2" = in ] || echo $3 > /sys/class/gpio/gpio$1/value
+  echo $1 > /sys/class/gpio/unexport
+}
+
+# the stock check: an empty first word means "no wlan_mac in the environment"
+check_wlan_mac() {
+  if [ -z "$1" ]; then
+    echo "[sd] gpio: no wlan_mac in the U-Boot environment, wlan0 keeps the driver's MAC"
+    return 0
+  fi
+  echo "[sd] gpio: wlan0 MAC from the U-Boot environment: $1"
+  return 1
+}
+
+start() {
+  echo "[sd] gpio: Wi-Fi power (GPIO 4)"
+  set_gpio 4 out 0
+  sleep 1
+
+  # wlan_mac from the U-Boot environment, read with the plain fw_printenv interface (stock
+  # pipeline and word splitting kept as they were: the MAC goes to ifconfig unquoted)
+  mac=$(fw_printenv | grep wlan_mac | awk -F '=' '{print $2}')
+  check_wlan_mac $mac
+  modify_mac=$?
+  wifi8188=""
+  if [ $modify_mac = 0 ]; then
+    wifi8188=""
+  else
+    wifi8188="hw ether $mac"
+  fi
+  ifconfig wlan0 $wifi8188
+  ifconfig wlan0
+  sleep 2
+
+  echo "[sd] gpio: speaker (17), button input (16), IR LED (20), IR-cut (23, 24), LEDs (19, 21)"
+  set_gpio 17 out 0
+  set_gpio 16 in
+  set_gpio 20 out 0
+  set_gpio 23 out 0
+  sleep 0.5
+  set_gpio 24 out 0
+  sleep 0.5
+  set_gpio 19 out 0
+  set_gpio 21 out 0
+}
+
+case "$1" in
+  start)
+    start
+    ;;
+esac
+exit 0

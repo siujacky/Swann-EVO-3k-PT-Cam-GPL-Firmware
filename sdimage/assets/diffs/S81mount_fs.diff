@@ -1,0 +1,79 @@
+--- a/sdimage/overlay/etc/init.d/S81mount_fs
++++ b/sdimage/overlay/etc/init.d/S81mount_fs
+@@ -4,10 +4,74 @@
+ #   data (mtdblock6) - kernel modules, AI models, image tuning, sounds
+ # The "swann" partition (mtdblock5: SwannAgent, P2PTunnelServer, curl - the cloud
+ # agent) is deliberately NOT mounted: nothing in this image runs it.
++#
++# RAM test of new app/data images (this kernel has no loop driver, so an app.sq / data.sq file
++# cannot be mounted): only a test rootfs made by sdimage/assets/make_test_rootfs.sh contains
++# $PT. Booted with the serial console on (console=ttyAMA0 on the kernel command line, as
++# sd_boot.py testboot / maintboot set it; onvifd uses the same test to leave the watchdog off),
++# /mnt/app and /mnt/data become read-only views that hold exactly the entries of the new images
++# (MANIFEST.app / MANIFEST.data): unchanged files are bind-mounted from the flash partition, new
++# ones from $PT, removed ones are absent. Every file is checked against the manifest's SHA-256;
++# if anything does not match, the flash partition is used as it is.
++# A normal rootfs has no $PT, and a test rootfs booted without the console (a normal boot from
++# flash: it was flashed by mistake) gets no views either: plain mounts, exactly as before.
++PT=/usr/share/cctv-partstest
++
++plain() {   # <name> <block device> <mount point>
++  mount -t squashfs -o ro "$2" "$3" && echo "[sd] $1 mounted" || echo "[sd] $1 mount FAILED"
++}
++
++console_on() {   # the serial console is on: a RAM test / maintenance boot
++  case " $(cat /proc/cmdline 2>/dev/null) " in *" console=ttyAMA0"*) return 0 ;; esac
++  return 1
++}
++
++view_fill() {   # <manifest> <flash mount> <payload dir> <view dir> <sha list out>: 0 = complete
++  nf=0; nt=0
++  : > "$5" || return 1
++  while read -r type mode size sha src path; do
++    case "$path" in ""|/*|..|../*|*/..|*/../*) echo "[sd]   bad manifest path '$path'"; return 1 ;; esac
++    case "$type" in
++      d) mkdir -p "$4/$path" && chmod "$mode" "$4/$path" || return 1 ;;
++      l) ln -s "$src" "$4/$path" || return 1 ;;
++      f) case "$src" in flash) s="$2/$path" ;; test) s="$3/$path"; nt=$((nt + 1)) ;; *) return 1 ;; esac
++         [ -f "$s" ] || { echo "[sd]   missing: $src $path"; return 1; }
++         : > "$4/$path" && mount -o bind "$s" "$4/$path" || return 1
++         echo "$sha  $4/$path" >> "$5"; nf=$((nf + 1)) ;;
++      *) echo "[sd]   bad manifest line: $type"; return 1 ;;
++    esac
++  done < "$1"
++  [ "$nf" -gt 0 ] || return 1
++  sha256sum -c -s "$5" || { echo "[sd]   SHA-256 mismatch:"; sha256sum -c "$5" 2>&1 | grep -v ': OK$' | head -n 5; return 1; }
++}
++
++view() {    # <name> <block device> <mount point>
++  m=$PT/MANIFEST.$1 fl=/run/partstest/flash.$1 v=/run/partstest/view.$1
++  [ -f "$m" ] || { plain "$@"; return; }
++  mkdir -p "$fl" "$v"
++  mount -t squashfs -o ro "$2" "$fl" || { echo "[sd] $1 mount FAILED"; return; }
++  # remount,bind,ro: a read-only flag on this mount (no tmpfs options re-parsed), moved along to $3
++  if mount -t tmpfs -o mode=755,size=64k partstest "$v" &&
++     view_fill "$m" "$fl" "$PT/$1" "$v" "/run/partstest/$1.sha256" &&
++     mount -o remount,bind,ro "$v" && mount -o move "$v" "$3"; then
++    echo "[sd] $1: RAM-TEST view of the new image mounted ($nf files: $nt from the test rootfs, $((nf - nt)) from flash, all SHA-256 OK)"
++  else
++    echo "[sd] $1: RAM-TEST view FAILED - using the flash partition as it is"
++    umount -l "$v" 2>/dev/null
++    mount -o move "$fl" "$3" && echo "[sd] $1 mounted" || echo "[sd] $1 mount FAILED"
++  fi
++}
+ 
+ start() {
+-  mount -t squashfs -o ro /dev/mtdblock4 /mnt/app  && echo "[sd] app mounted"  || echo "[sd] app mount FAILED"
+-  mount -t squashfs -o ro /dev/mtdblock6 /mnt/data && echo "[sd] data mounted" || echo "[sd] data mount FAILED"
++  if [ -d "$PT" ] && console_on; then
++    echo "[sd] *** PARTS RAM-TEST ROOTFS: test views of new app/data images - RAM only, never flash this rootfs ***"
++    view app /dev/mtdblock4 /mnt/app
++    view data /dev/mtdblock6 /mnt/data
++  else
++    [ -d "$PT" ] && echo "[sd] parts test rootfs without the serial console: no test views, flash partitions as they are"
++    plain app /dev/mtdblock4 /mnt/app
++    plain data /dev/mtdblock6 /mnt/data
++  fi
+ }
+ 
+ case "$1" in

@@ -1,0 +1,62 @@
+--- a/sdimage/build.sh
++++ b/sdimage/build.sh
+@@ -121,6 +121,19 @@
+     fi
+ done
+ 
++echo "== C runtime of the vendor programs (byte-exact copy; rebuilt from source by libs/build_libs.sh)"
++# uClibc-ng 1.0.48 (libc + ld.so) and GCC 12.4.0's libgcc_s, built as one set (STOCK_AUDIT.md step 2
++# #9, libs/INTEGRATION.md): same file names, sonames and links as the stock files they replace
++( cd "$HERE/libs/lib" && sha256sum --quiet -c SHA256SUMS ) || { echo "ERROR: libs/lib does not match libs/lib/SHA256SUMS"; exit 1; }
++for f in libuClibc-1.0.48.so ld-uClibc-1.0.48.so libgcc_s.so.1; do
++    [ -f "$R/lib/$f" ] && [ ! -L "$R/lib/$f" ] || { echo "ERROR: /lib/$f is not a file in the stock rootfs"; exit 1; }
++    install -m 755 "$HERE/libs/lib/$f" "$R/lib/$f"
++done
++for l in ld-uClibc.so.0:ld-uClibc-1.0.48.so ld-uClibc.so.1:ld-uClibc-1.0.48.so libc.so.0:libuClibc-1.0.48.so; do
++    [ "$(readlink -f "$R/lib/${l%%:*}")" = "$(readlink -f "$R/lib/${l##*:}")" ] || { echo "ERROR: /lib/${l%%:*} does not lead to ${l##*:}"; exit 1; }
++done
++echo "   ~ /lib/libuClibc-1.0.48.so, /lib/ld-uClibc-1.0.48.so, /lib/libgcc_s.so.1 (libs/build-info.txt)"
++
+ echo "== binaries (byte-exact copy)"
+ install -m 755 "$HERE/onvif/build/onvifd" "$R/usr/sbin/onvifd" && echo "   + /usr/sbin/onvifd"
+ install -m 755 "$HERE/onvif/build/bindlocal.so" "$R/lib/bindlocal.so" && echo "   + /lib/bindlocal.so"
+--- a/sdimage/build_parts.sh
++++ b/sdimage/build_parts.sh
+@@ -2,8 +2,9 @@
+ # Build the vendor partitions app.sq and data.sq (run in WSL):
+ #   bash /mnt/c/cctv-1/sdimage/build_parts.sh
+ #   OUT=<dir> WORK=<dir> bash .../build_parts.sh      (other output / scratch directories)
+-# app.sq  : only the video app (swann_2505ac), enable_sensor + its C++ runtime (moved out of the
+-#           rootfs). Removed from stock: cmd_exe, remote_console, swann_clip_uploader (cloud upload),
++# app.sq  : only the video app (swann_2505ac), enable_sensor + its C++ runtime: the 6-symbol
++#           libstdc++.so.6 shim (libs/, STOCK_AUDIT.md step 2 #8) in place of GCC's 1.8 MB
++#           libstdc++. Removed from stock: cmd_exe, remote_console, swann_clip_uploader (cloud upload),
+ #           npcnntdb, efuse.sh, main_app_monitor.sh, scripts/, program_name (read only by the
+ #           removed main_app_monitor.sh).
+ # data.sq : the stock media drivers, AI models and ISP tuning, minus the Agora cloud video SDK and
+@@ -22,7 +23,7 @@
+ #   OVERLAY default /mnt/c/cctv-1/sdimage/overlay: the rootfs overlay of the same integration state;
+ #   its init scripts must find everything they use from /mnt/app and /mnt/data (programs, paths,
+ #   the modules S97media loads; comments do not count) in the new images (assets/init_refs.py).
+-# Files of ours (not byte-identical to stock): OURS (data) and OURS_APP (app, none yet) below; any
++# Files of ours (not byte-identical to stock): OURS (data) and OURS_APP (app: the shim) below; any
+ # other file that differs from stock stops the build.
+ set -euo pipefail
+ HERE=/mnt/c/cctv-1/sdimage
+@@ -57,11 +58,12 @@
+ echo "== app"
+ mkdir -p "$W/app/lib"
+ for f in swann_2505ac enable_sensor; do cp -a "$W/app_stock/$f" "$W/app/"; done
+-cp -a "$W/root_stock/lib/libstdc++.so.6.0.30" "$W/app/lib/"
+-ln -s libstdc++.so.6.0.30 "$W/app/lib/libstdc++.so.6"
+-ln -s libstdc++.so.6.0.30 "$W/app/lib/libstdc++.so"
++# the app imports 6 symbols from libstdc++: the shim exports exactly those (libs/INTEGRATION.md);
++# no libstdc++.so link (only a linker reads it)
++( cd "$HERE/libs/lib" && sha256sum --quiet -c SHA256SUMS ) || { echo "ERROR: libs/lib does not match libs/lib/SHA256SUMS"; exit 1; }
++install -m 755 "$HERE/libs/lib/libstdc++.so.6" "$W/app/lib/libstdc++.so.6"
+ (cd "$W/app" && find . -mindepth 1 | LC_ALL=C sort | sed 's/^\./   /')
+-OURS_APP=()                      # app files of ours (e.g. a C++ runtime shim): none yet
++OURS_APP=(lib/libstdc++.so.6)    # app files of ours: the libstdc++ shim (libs/)
+ 
+ echo "== data: removed"
+ REMOVE=(lib/libagora-rtc-sdk.so

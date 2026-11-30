@@ -1,0 +1,20 @@
+#!/bin/sh
+# cctv-sd: console, serial and null device nodes (replaces the stock S00devs: the same five
+# nodes, numbers and order). The kernel mounts its devtmpfs on /dev before init, so all of them
+# but ttyS000 normally exist already; the stock script tried mknod anyway ("File exists" four
+# times per boot). Only a missing name is created now - the same result, without the errors.
+
+mk() {
+  [ -e "/dev/$1" ] || [ -L "/dev/$1" ] || mknod "/dev/$1" c "$2" "$3"
+}
+
+case "$1" in
+  start)
+    mk console 5 1
+    mk ttyAMA0 204 64
+    mk ttyAMA1 204 65
+    mk ttyS000 204 64
+    mk null    1 3
+    ;;
+esac
+exit 0

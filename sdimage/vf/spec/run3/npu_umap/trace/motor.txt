@@ -1,0 +1,35 @@
+
+== motor / IR (/dev/stepper*)
+   35.8935 /dev/stepper0  read  'pos: 0, status: idle, limits: [-448, 448]\n'
+   35.9072 /dev/stepper0  read  'pos: 0, status: idle, limits: [-448, 448]\n'
+   35.9199 /dev/stepper0  write '6 0'            IR OFF (day) -> 3
+  119.9376 /dev/stepper1  read  'pos: 0, status: idle, limits: [-2048, 2048]\n'
+  119.9518 /dev/stepper0  read  'pos: 0, status: idle, limits: [-448, 448]\n'
+  162.9084 /dev/stepper1  read  'pos: 0, status: idle, limits: [-2048, 2048]\n'
+  162.9218 /dev/stepper0  read  'pos: 0, status: idle, limits: [-448, 448]\n'
+  206.4360 /dev/stepper1  read  'pos: 0, status: idle, limits: [-2048, 2048]\n'
+  206.4498 /dev/stepper0  read  'pos: 0, status: idle, limits: [-448, 448]\n'
+  233.1943 /dev/stepper0  write '6 1'            IR ON (IR-cut night + LED) -> 3
+  238.1733 /dev/stepper1  read  'pos: 0, status: idle, limits: [-2048, 2048]\n'
+  238.1857 /dev/stepper0  read  'pos: 0, status: idle, limits: [-448, 448]\n'
+  265.4512 /dev/stepper1  read  'pos: 0, status: idle, limits: [-2048, 2048]\n'
+  265.4649 /dev/stepper0  read  'pos: 0, status: idle, limits: [-448, 448]\n'
+  270.0448 /dev/stepper1  read  'pos: 0, status: idle, limits: [-2048, 2048]\n'
+  270.0578 /dev/stepper0  read  'pos: 0, status: idle, limits: [-448, 448]\n'
+  360.1953 /dev/stepper0  write '6 0'            IR OFF (day) -> 3
+  377.6429 /dev/stepper1  read  'pos: 0, status: idle, limits: [-2048, 2048]\n'
+  377.6561 /dev/stepper0  read  'pos: 0, status: idle, limits: [-448, 448]\n'
+  412.2836 /dev/stepper1  read  'pos: 0, status: idle, limits: [-2048, 2048]\n'
+  412.2978 /dev/stepper0  read  'pos: 0, status: idle, limits: [-448, 448]\n'
+  423.2428 /dev/stepper1  read  'pos: 0, status: idle, limits: [-2048, 2048]\n'
+  423.2557 /dev/stepper0  read  'pos: 0, status: idle, limits: [-448, 448]\n'
+  434.2628 /dev/stepper1  read  'pos: 0, status: idle, limits: [-2048, 2048]\n'
+  434.2758 /dev/stepper0  read  'pos: 0, status: idle, limits: [-448, 448]\n'
+  447.7606 /dev/stepper1  read  'pos: 0, status: idle, limits: [-2048, 2048]\n'
+  447.7737 /dev/stepper0  read  'pos: 0, status: idle, limits: [-448, 448]\n'
+  484.7872 /dev/stepper1  read  'pos: 0, status: idle, limits: [-2048, 2048]\n'
+  484.7998 /dev/stepper0  read  'pos: 0, status: idle, limits: [-448, 448]\n'
+  488.6578 /dev/stepper1  read  'pos: 0, status: idle, limits: [-2048, 2048]\n'
+  488.6718 /dev/stepper0  read  'pos: 0, status: idle, limits: [-448, 448]\n'
+  505.5563 /dev/stepper1  write '3'              stop -> 1
+  505.5700 /dev/stepper0  write '3'              stop -> 1

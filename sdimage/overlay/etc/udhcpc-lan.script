@@ -1,0 +1,28 @@
+#!/bin/sh
+# cctv-sd DHCP hook. LAN-only by default: the camera takes its address, but gets
+# NO default route and NO DNS servers - so nothing on it (vendor app included)
+# can reach the internet / call home. Clients on the same LAN still reach it.
+# The router address is saved to /tmp/gateway (onvifd syncs the clock from it).
+# Set internet=1 in /mnt/persist/cctv/camera.conf to allow outbound access.
+CONF=/mnt/persist/cctv/camera.conf
+inet=$(sed -n 's/^internet=\([01]\).*/\1/p' "$CONF" 2>/dev/null | sed -n '$p')
+
+case "$1" in
+  deconfig)
+    ifconfig "$interface" 0.0.0.0
+    ;;
+  bound|renew)
+    ifconfig "$interface" "$ip" ${subnet:+netmask $subnet} ${broadcast:+broadcast $broadcast}
+    gw=""
+    for r in $router; do gw="$r"; break; done
+    echo "$gw" > /tmp/gateway
+    echo "$dns" > /tmp/dns        # for onvifd's own time-server lookup only (not resolv.conf)
+    while busybox route del default gw 0.0.0.0 dev "$interface" 2>/dev/null; do :; done
+    : > /etc/resolv.conf
+    if [ "$inet" = 1 ]; then
+      for r in $router; do busybox route add default gw "$r" dev "$interface"; done
+      for d in $dns; do echo "nameserver $d" >> /etc/resolv.conf; done
+    fi
+    ;;
+esac
+exit 0

@@ -1,0 +1,48 @@
+# sdimage/assets/tests/check_parts.py: against the file with sha256 2e7d361791e1799d12e5fb1131f123e83305e2403a99b441498ee813205b4567
+--- a/sdimage/assets/tests/check_parts.py
++++ b/sdimage/assets/tests/check_parts.py
+@@ -214,6 +214,21 @@
+         def relink(d):
+             os.remove(os.path.join(d, "lib", "libstdc++.so.6"))
+             os.symlink("libstdc++.so.6.0.29", os.path.join(d, "lib", "libstdc++.so.6"))
++
++        # enable_sensor (its INTEGRATION.md diffs B and C): reach the same states from any tree state
++        def vendor_gone(d):                           # the app image as with diff C
++            p = os.path.join(d, "enable_sensor")
++            if os.path.lexists(p):
++                os.remove(p)
++
++        def vendor_call(d):                           # S97media runs the vendor tool (before diff B)
++            if "cd /mnt/app && ./enable_sensor" not in open(os.path.join(d, "S97media")).read():
++                s97(d, "insmod /mnt/data/modules/motor.ko", "insmod /mnt/data/modules/motor.ko" + NL
++                    + "    cd /mnt/app && ./enable_sensor")
++
++        def own_call(d):                              # S97media runs the rootfs's own (diff B)
++            if "cd /mnt/app && ./enable_sensor" in open(os.path.join(d, "S97media")).read():
++                s97(d, "cd /mnt/app && ./enable_sensor", "/usr/libexec/cctv/enable_sensor")
+         # injected defects: each must be caught (part: the tree or the init scripts that are changed)
+         defects = [
+             ("a referenced ISP file missing", "data", lambda d: os.remove(os.path.join(d, "PQBin_day_mis4001.bin"))),
+@@ -227,8 +242,8 @@
+             ("a model file changed", "data", lambda d: open(os.path.join(d, "models", "yamnet_audio", "output_data0.bin"), "ab").write(b"\0")),
+             ("program_name left in app", "app", lambda d: shutil.copy(os.path.join(c["stock"]["app"], "program_name"),
+                                                                        os.path.join(d, "program_name"))),
+-            ("enable_sensor gone while S97media runs /mnt/app/enable_sensor (diff C without B)", "app",
+-             lambda d: os.remove(os.path.join(d, "enable_sensor"))),
++            ("enable_sensor gone while S97media runs /mnt/app/enable_sensor (diff C without B)", "app+initd",
++             lambda d: (vendor_gone(d["app"]), vendor_call(d["initd"]))),
+             ("an app file changed, not declared ours", "app", lambda d: open(os.path.join(d, "enable_sensor"), "ab").write(b"\0")),
+             ("lib/libstdc++.so.6 points nowhere", "app", relink),
+             ("S97media loads a module the data image lacks", "initd",
+@@ -244,9 +259,8 @@
+              lambda d: s97(d, "MEM_START=", "#  - xm_bogus: not loaded, named in a comment only" + NL + "MEM_START=")),
+             ("a comment names /mnt/app/no_such_tool", "initd",
+              lambda d: s97(d, "MEM_START=", "# the vendor once ran cd /mnt/app && ./no_such_tool here" + NL + "MEM_START=")),
+-            ("app without enable_sensor + S97media running /usr/sbin/enable_sensor (diffs B and C)", "app+initd",
+-             lambda d: (os.remove(os.path.join(d["app"], "enable_sensor")),
+-                        s97(d["initd"], "cd /mnt/app && ./enable_sensor", "/usr/sbin/enable_sensor"))),
++            ("app without enable_sensor + S97media running the rootfs's own (diffs B and C)", "app+initd",
++             lambda d: (vendor_gone(d["app"]), own_call(d["initd"]))),
+         ]
+         for expect_fail, cases in ((True, defects), (False, fine)):
+             for label, part, mutate in cases:

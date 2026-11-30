@@ -1,0 +1,41 @@
+--- a/README.md
++++ b/README.md
+@@ -14,9 +14,9 @@
+ |---|---|---|
+ | boot, bootargs, kernel | 0x0 – 0x340000 | stock U-Boot, env (only `bootarg_mtdparts` changed), stock kernel |
+ | rootfs | 0x340000, 2 MiB | **ours** (of the stock userland only 19 small files are left, 18,696 bytes: `/etc/services`, `/etc/protocols`, `fstab`, `fw_env.config`, `group`, `/root/.profile`, empty placeholders; no program): BusyBox **1.38.0** (static, no servers / TLS), onvifd, init scripts, Dropbear **2026.94** SSH (maintenance, off by default), wpa_supplicant **2.12** (static, own build: `sdimage\wpa`), `cctv-wpa` + `fw_printenv` (static: `sdimage\tools-c`), own `motor.ko` / `gpio_driver.ko` (GPL: `sdimage\kmod`), own sensor clock/reset helper `enable_sensor` (static, replaces the vendor's: `sdimage\enable_sensor`), the vendor app's C runtime uClibc-ng 1.0.48 + libgcc_s rebuilt from source (`sdimage\libs`) |
+-| app | 0x540000, 3968 KiB | **trimmed**: only `swann_2505ac`, `enable_sensor`, `program_name`, `lib/libstdc++` |
++| app | 0x540000, 3968 KiB | **trimmed**: only `swann_2505ac` and `lib/libstdc++.so.6` (a 6-symbol shim: `sdimage\libs`) |
+ | swann | 0x920000, 1536 KiB | **erased** (was SwannAgent: AWS IoT + TUTK P2P cloud agent) |
+-| data | 0xAA0000, 5 MiB | stock ISP tuning / NPU models / drivers / sounds **minus the Agora cloud-video SDK** |
++| data | 0xAA0000, 5 MiB | stock ISP tuning / NPU models / drivers, **minus the Agora cloud-video SDK, dead files and the voice prompts**; OSD font (Px437 IBM VGA 9x16, CC BY-SA 4.0), watermark and siren are ours (`sdimage\assets\INTEGRATION.md`) |
+ | config | 0xFA0000, 384 KiB | settings (JFFS2, the only writable partition) |
+ 
+ ## What is new in v0.8
+@@ -344,6 +344,17 @@
+    U-Boot, **RAM-test first**: `sd_boot.py testboot --from-sd` (nothing written), then
+    `sd_boot.py flash` (rootfs: write + read-back compare + save env), `sd_boot.py flashpart --part app|data --name <file>`,
+    `sd_boot.py erasepart --part swann`.
++   Vendor partitions: `build_parts.sh` takes `OUT=<dir>` (default `out\`). Put `app.sq` / `data.sq` on SD
++   partition 1 under their own names, never as `rootfs.sq` (`sd_boot.py stage --url ... --md5 ... --name data.sq`;
++   `testboot` refuses anything that is not a rootfs squashfs of at most 2 MiB, and `testboot --from-sd --name
++   partstest.sq` boots the parts RAM-test rootfs, so `flash`, which takes `rootfs.sq`, cannot pick it up) and check
++   their md5 right before `flashpart`. Flash order since v0.8: rootfs first (then boot it: the RAM-tested state of
++   Boot A), then data and app in one U-Boot session with no boot in between (the RAM-tested state of Boot B; the new
++   app partition has no vendor `enable_sensor`, which a v0.7 rootfs still runs): `sdimage\V08_RAMTEST.md` F1, F2. Roll
++   back in the reverse order: app and data in one session, then the rootfs. RAM test
++   without flashing them (the kernel has no loop driver): `sdimage\assets\make_test_rootfs.sh <base rootfs.sq>
++   <parts dir>` makes a test rootfs that shows the new images under `/mnt/app` and `/mnt/data` in a testboot
++   (`sdimage\assets\INTEGRATION.md`); tests: `sdimage\assets\tests\run.sh`.
+ 
+ ## Tools (`tools\`)
+ 
+@@ -363,7 +374,7 @@
+ - the whole 1.5 MiB `swann` slot (erased);
+ - ~728 KiB at the end of the 2 MiB rootfs slot (v0.8 is 1.35 MB; v0.7 with SSH was 1.65 MB);
+ - ~1.04 MiB in `app` (v0.8: the vendor app + the libstdc++ shim);
+-- ~1.6 MiB in `data`.
++- ~1.9 MiB in `data`.
+ 
+ The rootfs deliberately stays a squashfs of at most 2 MiB at 0x340000. That is exactly what U-Boot's built-in
+ default environment loads if the saved environment is ever corrupted, so cctv-sd still boots in that case. A larger

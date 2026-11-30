@@ -1,0 +1,71 @@
+#!/bin/sh
+# cctv-sd vf test rootfs: the vendor-free media stack - vf-capture (sensor, ISP, encoder -> VFR1
+# rings in /run/vf/ring) and vf-rtspd (RTSP :554 from the rings: /live/profile.0 = 960x720,
+# /live/HD = 2304x1728, Digest login with the camera password) - INSTEAD of the vendor app, when
+# /usr/libexec/cctv/vf-media-mode says "vf" (camera.conf media=vf, or cctv_media=vf on the kernel
+# command line). Otherwise it does nothing: v0.8 behaviour. Each daemon runs under vf-supervise
+# (respawn with back-off); vf-guard watches the video (in a camera.conf media=vf flash boot it hands
+# the camera to the vendor app when no video comes); onvifd is never touched (it keeps feeding the
+# watchdog).
+#   S99vf start | stop | status
+# Owner override at run time: /run/vf/capture.conf (key=value lines of sdimage/vf/include/vf_ctl.h,
+# e.g. isp.daynight=night), re-read by vf-capture every second.
+SUP=/usr/libexec/cctv/vf-supervise
+case "$1" in
+  start)
+    mode=$(/usr/libexec/cctv/vf-media-mode)
+    case "$mode" in vf*) ;; *) exit 0 ;; esac
+    if pidof swann_2505ac > /dev/null; then
+      echo "[sd] vf: swann_2505ac runs - the vendor-free stack is NOT started"
+      exit 0
+    fi
+    mkdir -p /run/vf /var/log/vf-capture /var/log/vf-rtspd
+    printf 's65536\nn2\n' > /var/log/vf-capture/config
+    printf 's32768\nn1\n' > /var/log/vf-rtspd/config
+    (
+      # setup mode (no Wi-Fi configured, e.g. after a factory reset): wait as v0.8's S99camera does
+      # for the vendor app - no RTSP server while the setup hotspot runs
+      while [ ! -s /mnt/persist/cctv/wpa.conf ]; do sleep 5; done
+      "$SUP" capture /usr/bin/vf-capture < /dev/null > /dev/null 2>&1 &
+      "$SUP" rtspd /usr/bin/vf-rtspd < /dev/null > /dev/null 2>&1 &
+      /usr/libexec/cctv/vf-guard < /dev/null > /dev/null 2>&1 &
+      rm -f /run/vf/waiter.pid
+    ) < /dev/null > /dev/null 2>&1 &
+    echo $! > /run/vf/waiter.pid
+    echo "[sd] vf: vf-capture + vf-rtspd started ($mode; logs /var/log/vf-capture, /var/log/vf-rtspd, /var/log/vf-guard.log)"
+    ;;
+  stop)
+    for n in waiter guard; do
+      p=$(cat /run/vf/$n.pid 2>/dev/null)
+      [ -n "$p" ] && kill -TERM "$p" 2>/dev/null
+      rm -f /run/vf/$n.pid
+    done
+    for n in rtspd capture; do
+      p=$(cat /run/vf/super.$n.pid 2>/dev/null)
+      [ -n "$p" ] && kill -TERM "$p" 2>/dev/null
+    done
+    # vf-capture tears the pipeline down (VPSS_EXIT, VI_EXIT ... about 0.2 s); give it 8 s
+    i=0
+    while [ $i -lt 80 ]; do
+      [ -e /run/vf/super.capture.pid ] || [ -e /run/vf/super.rtspd.pid ] || break
+      sleep 0.1; i=$((i + 1))
+    done
+    for n in capture rtspd; do
+      d=$(cat /run/vf/$n.pid 2>/dev/null)
+      [ -n "$d" ] && kill -0 "$d" 2>/dev/null && { echo "[sd] vf: $n did not stop - KILL"; kill -KILL "$d"; }
+    done
+    echo "[sd] vf: stopped"
+    ;;
+  status)
+    echo "media mode: $(/usr/libexec/cctv/vf-media-mode)"
+    for n in capture rtspd; do
+      d=$(cat /run/vf/$n.pid 2>/dev/null)
+      if [ -n "$d" ] && kill -0 "$d" 2>/dev/null; then echo "vf-$n: running (pid $d)"; else echo "vf-$n: not running"; fi
+    done
+    p=$(cat /run/vf/guard.pid 2>/dev/null)
+    if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then g=running; else g="not running"; fi
+    echo "vf-guard: $g; last: $(cat /run/vf/guard.state 2>/dev/null || echo -)"
+    [ -f /run/vf/status/capture.json ] && cat /run/vf/status/capture.json && echo
+    ;;
+esac
+exit 0

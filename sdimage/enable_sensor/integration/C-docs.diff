@@ -1,0 +1,21 @@
+# sdimage/assets/INTEGRATION.md: against the file with sha256 6c4ca4e44105f9c79801bd32a7c614e63000d95aa5dc3b1c7ea00a7d42bc2fd3
+--- a/sdimage/assets/INTEGRATION.md
++++ b/sdimage/assets/INTEGRATION.md
+@@ -425,7 +425,7 @@
+ [sd] PARTS RAM-TEST (RAM only, never flash this rootfs; base cf85eba26a22 cctv-sd v0.7; app.sq 5df1f7e88b35 data.sq 224f10be7de5) | cctv-sd v0.7: ...
+ [sd] /etc/init.d/S81mount_fs start
+ [sd] *** PARTS RAM-TEST ROOTFS: test views of new app/data images - RAM only, never flash this rootfs ***
+-[sd] app: RAM-TEST view of the new image mounted (3 files: 0 from the test rootfs, 3 from flash, all SHA-256 OK)
++[sd] app: RAM-TEST view of the new image mounted (2 files: 0 from the test rootfs, 2 from flash, all SHA-256 OK)
+ [sd] data: RAM-TEST view of the new image mounted (41 files: 4 from the test rootfs, 37 from flash, all SHA-256 OK)
+ [sd] media: ...                    v0.7's S97media still loads xm_pm/xm_fb, now without their files:
+ insmod: can't insert 'xm_pm.ko': No such file or directory      (BusyBox wording, inferred; before: "Unknown symbol")
+@@ -447,7 +447,7 @@
+ Console commands and expected output:
+ ```
+ head -c 40 /etc/sd-image-version; echo     -> PARTS RAM-TEST (RAM only, never flash th
+-ls /mnt/app /mnt/app/lib                    -> enable_sensor  lib  swann_2505ac / libstdc++.so.6
++ls /mnt/app /mnt/app/lib                    -> lib  swann_2505ac / libstdc++.so.6
+ ls /mnt/data                                -> NOTICE.txt  PQBin_day_gc3003.bin  PQBin_day_mis4001.bin  PQBin_day_mis4001_60HZ.bin
+                                                PQBin_night_gc3003.bin  PQBin_night_mis4001.bin  PQBin_night_mis4001_60HZ.bin
+                                                Perfect DOS VGA 437.ttf  logo_3k.argb  models  modules  siren_sw.pcm

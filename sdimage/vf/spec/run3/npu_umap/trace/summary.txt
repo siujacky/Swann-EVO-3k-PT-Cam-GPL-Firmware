@@ -1,0 +1,31 @@
+
+== summary
+process 774 (ppid 772): ./swann_2505ac  exe /mnt/app/swann_2505ac
+  xmtrace 1.1, copy method process_vm_readv, LD_PRELOAD='/tmp/xmtrace.so /lib/bindlocal.so', log /tmp/xmtrace.bin (0 bytes before)
+  cap 12582912 bytes, K=200 M=500, snapshots every 15 s, MMZ 0x3c300000-0x40000000, IR override requested
+  key byte limit 262144, reserve 3211264 bytes, switch windows 20 s / 1048576 bytes / 50 per key, snapshot budget 1572864 (60% before the first IR set), 524288 bytes read per snapshot, mappings older than 2 s
+  real functions: ioctl=/lib/bindlocal.so, open=/lib/libc.so.0, read=/lib/libc.so.0, write=/lib/libc.so.0, mmap=/lib/libc.so.0, close=/lib/libc.so.0
+records: 11100 (CLOSE 245, HDR 1, I2C 7, IOCTL 10276, IRCTL 5, MMAP 5, MUNMAP 2, NOTE 5, OPEN 285, RW 229, SNAP 32, STATS 8)
+time span: 506.147 s
+sampled records (beyond K): 1121; kept in switch windows: 2188; with truncated data: 0; with copy faults: 0
+last stats: size=1986236 written=10989 dropped=0 write_fail=0 sampled_skip=532399 faults=0 nobuf=0 maps_live=3 devices=22 rate_overflow=0 snap_bytes=0 dev_table_full=0 snapshots=30 pipe_busy=0 dropped_soft=0 capped=0 windows=3 window_records=2188 snap_skipped=0 snap_volatile=0
+switch window open     at 233.112 s: switch window: IR set
+switch window closed   at 253.112 s: switch window: time up
+switch window open     at 356.200 s: switch window: IR set
+switch window open     at 358.202 s: switch window: mark
+switch window closed   at 378.202 s: switch window: time up
+snapshots: 32 (0 cut short or held: none); faults 0, unverified mappings 0
+process 774: sequence numbers missing 0, duplicated 0, written out of order 2 (threads: expected; missing = records lost)
+problems: 0
+
+== session steps (trace seconds)
+check             -5.4 s
+stopped           -0.4 s
+start             -0.0 s
+night            232.8 s
+auto             355.5 s
+mark             358.0 s
+finish           505.4 s
+app-exited       506.5 s
+upload           507.1 s
+windows for --snap: day 90.0-232.8, night 252.8-355.5

@@ -1,0 +1,189 @@
+#!/bin/sh
+# cctv-sd: SSH for maintenance - Dropbear, root login with a public key only (no passwords
+# compiled in, no forwarding of any kind). OFF by default. A supervisor loop (every 5 s)
+# runs dropbear in the foreground ONLY while all of these hold:
+#   - /mnt/persist/cctv/camera.conf has ssh=1           (onvifd: POST /api/ssh enabled=1, then a
+#                                                        press of the camera's button)
+#   - /mnt/persist/cctv/ssh/authorized_keys has a key   (POST /api/ssh add_key=...)
+#   - the open setup hotspot is not up (/tmp/net_mode is not "setup")
+# It restarts dropbear if it dies, and stops it together with every open session (and the
+# commands they run without a terminal) as soon as SSH is disabled or the last key is removed.
+# Removing one key while others remain ends the open sessions as well (nobody can tell which key
+# a session logged in with). When onvifd turns SSH off (enabled=0, the password removed) it stops
+# dropbear itself at once, the same way; this loop then finds it stopped, and re-checks the switch
+# before and right after every start, so a decision taken just before cannot start it again.
+#
+#   /mnt/persist/cctv/ssh/        0700  a factory reset deletes all of /mnt/persist/cctv:
+#     authorized_keys             0600    keys + host key gone = every SSH access revoked
+#     hostkey_ed25519             0600  made on the first start, kept until a factory reset
+#     hostkey_ed25519.pub         0644  its public line, for onvifd (/api/ssh host_fingerprint)
+#   /var/log/ssh/current                dropbear's log (svlogd, RAM)
+#   /tmp/ssh_state                      one status line for onvifd (/api/debug "ssh")
+#
+# Dropbear only reads authorized_keys if every directory on its path (/mnt/persist/cctv/ssh,
+# /mnt/persist/cctv, /mnt/persist, /mnt, /) is owned by root and not writable by group or
+# others: build.sh fixes the directories of the read-only image, prepare() the ones on the
+# config partition. root keeps its locked password ('*' in /etc/shadow).
+P=/mnt/persist
+C=$P/cctv
+D=$C/ssh
+CONF=$C/camera.conf
+KEYS=$D/authorized_keys
+HK=$D/hostkey_ed25519
+BIN=/usr/sbin/dropbear
+PIDF=/var/run/dropbear.pid
+SEEN=/var/run/ssh_keys.seen
+LOG=/var/log/ssh
+STATE=/tmp/ssh_state
+SUP=/var/run/ssh_supervisor.pid
+POLL=5
+
+state()   { echo "$*" > "$STATE"; }
+say()     { state "$*"; echo "[sd] ssh: $*" > /dev/console 2>/dev/null; }
+# exactly as onvifd reads it (/api/ssh "enabled"): the last ssh= line, and its value is 1
+enabled() { [ "$({ sed -n 's/^ssh=//p' "$CONF"; } 2>/dev/null | sed -n '$p')" = 1 ]; }
+# a line that is not blank or a comment (dropbear ends a line at '\r' as well as '\n')
+has_key() { { tr '\r' '\n' < "$KEYS"; } 2>/dev/null | grep -q '^[^#[:space:]]'; }
+# S99network's open setup hotspot is up (only after a factory reset): anyone nearby can join it
+in_setup() { [ "$(cat /tmp/net_mode 2>/dev/null)" = setup ]; }
+is_ours() { tr '\0' '\n' < "/proc/$1/cmdline" 2>/dev/null | grep -qx "$BIN"; }
+alive()   { p=$(cat "$PIDF" 2>/dev/null) && [ -n "$p" ] && is_ours "$p"; }
+all_pids() {                     # the listener and every session process: "$BIN" is an argument
+  ps ww | awk -v b="$BIN" '{ for (i = 2; i <= NF; i++) if ($i == b) { print $1; next } }'
+}
+# signal dropbear processes ($1 = signal, then pids). dropbear makes every connection process a
+# session + process-group leader (setsid), so signalling its group also ends the commands that
+# session runs without a terminal (ssh cam 'cmd', scp); a terminal session's shell gets SIGHUP
+# when its connection closes. The listener leads no group: it gets the plain signal.
+end_pids() {
+  s=$1; shift
+  for p in "$@"; do kill -"$s" -"$p" 2>/dev/null || kill -"$s" "$p" 2>/dev/null; done
+}
+
+# flush the settings partition only (syncfs, like onvifd's persist_sync): a global sync can
+# block on another filesystem, and a blocked supervisor could not stop dropbear any more
+flush()   { sync -f "$D" 2>/dev/null || sync -f "$P"; }
+
+# go-w on a directory that has it (stat first: every chmod is a write to the flash)
+no_gw()   { m=$(stat -c %a "$1" 2>/dev/null) || return 1; [ $((0$m & 022)) = 0 ] || chmod go-w "$1"; }
+mode()    { [ "$(stat -c %a "$2" 2>/dev/null)" = "$1" ] || chmod "$1" "$2"; }
+
+prepare() {
+  mkdir -p /var/run "$LOG" && printf 's30000\nn1\n' > "$LOG/config"
+  no_gw / && no_gw /mnt && no_gw "$P" && no_gw "$C" || { say "cannot fix the folder permissions"; return 1; }
+  mkdir -p "$D" && mode 700 "$D" && mode 600 "$KEYS" || { say "cannot set up $D"; return 1; }
+  # host key: ed25519, made once (atomically: a power cut leaves no half-written key). A key that
+  # cannot be read 3 times in a row (not just one failed attempt, e.g. out of memory) is kept as
+  # hostkey_ed25519.bad and replaced - clients then warn about a changed host key.
+  hk=0
+  for i in 1 2 3; do
+    [ -e "$HK" ] || break
+    "${BIN}key" -y -f "$HK" > /dev/null 2>&1 && { hk=1; break; }
+    sleep 1
+  done
+  if [ $hk = 0 ]; then
+    if [ -e "$HK" ]; then
+      say "host key unreadable - making a new one (the old one is kept as $HK.bad)"
+      mv -f "$HK" "$HK.bad"
+    fi
+    rm -f "$HK.new"
+    if ! "${BIN}key" -t ed25519 -f "$HK.new" > /dev/null 2>&1 || ! mv "$HK.new" "$HK"; then
+      rm -f "$HK.new"; say "cannot make the host key"; return 1
+    fi
+    flush
+  fi
+  mode 600 "$HK"
+  pub=$("${BIN}key" -y -f "$HK" 2>/dev/null | sed -n 's/^\(ssh-ed25519 [A-Za-z0-9+/=]*\).*/\1/p')
+  [ -n "$pub" ] || { say "host key unreadable"; return 1; }
+  if [ "$(cat "$HK.pub" 2>/dev/null)" != "$pub" ]; then
+    echo "$pub" > "$HK.pub.new" && chmod 644 "$HK.pub.new" && mv "$HK.pub.new" "$HK.pub" && flush
+  fi
+}
+
+start_dropbear() {                                # 0 started, 1 failed, 2 turned off meanwhile
+  prepare || return 1
+  # onvifd stops dropbear itself when SSH is turned off (enabled=0, the password removed): a
+  # decision made before that (or during prepare) must not start it again
+  enabled && has_key && ! in_setup || return 2
+  rm -f "$PIDF"
+  # -s no passwords (none are compiled in anyway), -j -k no forwarding, -T 3 tries,
+  # -I 30 min idle timeout, -K 60 s keepalive, -D where authorized_keys lives
+  "$BIN" -F -E -s -j -k -p 22 -r "$HK" -D "$D" -P "$PIDF" -T 3 -I 1800 -K 60 \
+    < /dev/null 2>&1 | svlogd -tt "$LOG" &
+  i=0
+  while [ $i -lt 10 ] && ! alive; do sleep 0.5; i=$((i + 1)); done
+  if alive; then
+    # turned off while it started (onvifd stops only a dropbear that is already there): stop it now
+    if ! enabled || in_setup; then stop_dropbear "turned off while starting"; return 2; fi
+    cp "$KEYS" "$SEEN"; say "running on :22"; return 0
+  fi
+  say "dropbear did not start - see $LOG/current"
+  return 1
+}
+
+stop_dropbear() {                                 # $1 = why
+  pids=$(all_pids)
+  [ -n "$pids" ] && { end_pids TERM $pids; sleep 1; }
+  pids=$(all_pids)
+  [ -n "$pids" ] && end_pids KILL $pids
+  rm -f "$PIDF" "$SEEN" "$SEEN.new"
+  say "off ($1)"
+}
+
+# a key was removed while others remain: end the open sessions, keep the listener (also when
+# the listener died: its sessions live on, and the restart must not forget what they used)
+revoke_check() {
+  cmp -s "$KEYS" "$SEEN" 2>/dev/null && return
+  # one snapshot is compared and kept: reading authorized_keys twice (compare, then save) would lose
+  # a key removed in between - its open sessions would never be ended
+  cp "$KEYS" "$SEEN.new" 2>/dev/null || return
+  if grep -vxF -f "$SEEN.new" "$SEEN" 2>/dev/null | grep -q .; then
+    l=$(cat "$PIDF" 2>/dev/null)
+    for p in $(all_pids); do [ "$p" = "$l" ] || end_pids TERM "$p"; done
+    say "running on :22 (a key was removed: open sessions ended)"
+  fi
+  mv -f "$SEEN.new" "$SEEN"
+}
+
+supervise() {
+  run=0; up=0; t=0; retry_at=0       # run: a dropbear of ours may run; up: it was seen listening
+  [ -n "$(all_pids)" ] && run=1      # one left over (supervisor restarted): stop it if SSH is off
+  while true; do
+    if enabled && has_key && ! in_setup; then
+      [ -f "$SEEN" ] && revoke_check
+      if alive; then
+        run=1
+        [ $up = 1 ] || { cp "$KEYS" "$SEEN"; say "running on :22"; up=1; }   # (a slow start)
+      elif [ $t -ge $retry_at ]; then
+        [ $up = 1 ] && say "dropbear exited - restarting it"
+        up=0; run=1
+        start_dropbear; rc=$?            # 2: turned off meanwhile, the next pass decides (no delay)
+        if [ $rc = 0 ]; then up=1; retry_at=0; elif [ $rc = 1 ]; then retry_at=$((t + 30)); fi
+      fi
+    elif [ $run = 1 ]; then
+      if ! enabled; then stop_dropbear "disabled"
+      elif in_setup; then stop_dropbear "setup hotspot open"
+      else stop_dropbear "no key installed"; fi
+      run=0; up=0; retry_at=0
+    fi
+    sleep $POLL
+    t=$((t + POLL))
+  done
+}
+
+case "$1" in
+  start)
+    # one supervisor only (a second one, e.g. "S95ssh start" typed in an SSH session, would fight
+    # the first over dropbear)
+    if p=$(cat "$SUP" 2>/dev/null) && [ -n "$p" ] && grep -q S95ssh "/proc/$p/cmdline" 2>/dev/null; then
+      echo "[sd] ssh supervisor already running (pid $p)"
+      exit 0
+    fi
+    mkdir -p /var/run
+    state "off"
+    supervise &
+    echo $! > "$SUP"
+    echo "[sd] ssh supervisor started (off unless enabled with a key)"
+    ;;
+esac
+exit 0

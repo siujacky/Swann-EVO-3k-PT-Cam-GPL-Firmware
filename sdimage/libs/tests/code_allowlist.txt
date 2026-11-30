@@ -1,0 +1,172 @@
+# SPDX-License-Identifier: MIT
+# code_compare.py allow-list: the code regions of the rebuilt libraries (lib/) that are NOT identical
+# to the stock files, each pinned by the SHA-256 (first 16 hex digits) of its exact bytes in the
+# shipped file: any other change to such a region, and any further differing region, fails
+# tests/run_tests.sh section A and the build gate of build_libs.sh. Every other code region of the
+# three libraries (functions at every local and global symbol, and code between them) is identical
+# to stock code (code_compare.py: instructions, resolved branch targets and literals).
+# Regenerate after a deliberate toolchain change: code_compare.py allowlist ... (then review each
+# region and give it a group).
+#   columns: library  region  sha256-16  group
+# Groups. The stock files were built by GCC 12.2.0 (their banner says so), these by 12.4.0 (the only
+# GCC 12 of Buildroot 2024.05). Same uClibc-ng 1.0.48 source; that the libgcc sources of the
+# differing functions are the same in 12.2.0 and 12.4.0 is NOT checked (no 12.2.0 source here).
+# Each region except "banner" is executed by the differential run-time tests, which give the same
+# results with the stock and the new set (run_tests.sh section D, coverage: qemu -d exec).
+#  wrapper-store  libc system-call wrappers: GCC 12.4 stores the stack arguments, loaded from their
+#                 slots at entry ("ldr rN, [sp, #off]"), back to the same slots before the tail call
+#                 of the single-threaded path ("str rN, [sp, #off]", rN unchanged in between): one
+#                 redundant store (select, lseek64, mq_timedsend, mq_timedreceive) or two (pselect,
+#                 recvfrom, sendto: 5th and 6th argument), same value, same slot. The cancellable path
+#                 is unchanged. code_compare.py checks exactly this for each region of the group
+#                 (instructions = stock + such stores). (select, sendto, recvfrom: imported by the
+#                 vendor app; the stock wpa_supplicant, single-threaded, uses them too.)
+#                 Run: libc_abi_test wrap1_* (single-threaded) and wrapN_* (threads exist).
+#  regex          the regex engine's internals: compare operands swapped with the mirrored condition
+#                 (cmp a,b; ble <-> cmp b,a; bge), register allocation, scheduling. Only reachable
+#                 through regcomp/regexec/re_*: none of the camera's uClibc programs (swann_2505ac,
+#                 enable_sensor, wpa_supplicant, iwconfig, fw_printenv, bindlocal.so) imports them.
+#                 Run: libc_abi_test regex: (29 patterns, back-references included).
+#  malloc         __malloc_consolidate (malloc_init_state inlined): one compare with swapped operands
+#                 before a bne (cmp r3,r2 -> cmp r2,r3: same result). Run: libc_abi_test malloc:.
+#  banner         __libc_print_version: its banner string says "Compiled by GNU CC version 12.4.0"
+#                 (stock: 12.2.0); code otherwise identical. Not called by the programs: static only.
+#  divdi          libgcc2.c 64-bit division/modulo: other instruction sequences (GCC 12.4 code
+#                 generation). Run: libgcc_test, 4,000 operands each, identical results. (The vendor
+#                 app links its own copies statically; it imports only __aeabi_unwind_cpp_pr0/pr1.)
+#  fixed-point    fixed-point conversions/negation (__gnu_satfract*, __gnu_ssneg*): idem.
+#  fixed-helper   local helpers of the fixed-point operations (__gnu_mulhelperuda,
+#                 __gnu_divhelperdq, __gnu_saturate2dq/da). Run: through __gnu_[ss|us]mul/div/ashl*
+#                 in libgcc_test (edge values included), identical results.
+#  unwinder       the ARM EHABI unwinder core: register allocation, block order. Used by uClibc for
+#                 pthread_cancel/pthread_exit (forced unwinding; the vendor app has 4 pthread_cancel
+#                 and 2 pthread_exit call sites) and by C++ exceptions (none in the app).
+#                 Run: libc_abi_test threads: (cancel through 7 VFP frames, pthread_exit through 6),
+#                 unwind_test (-fexceptions frames: __gcc_personality_v0, cleanups, _Unwind_Backtrace).
+libuClibc-1.0.48.so  pselect                 89a47d623c3866ce wrapper-store
+libuClibc-1.0.48.so  select                  2fed3d36b5717fc7 wrapper-store
+libuClibc-1.0.48.so  lseek64                 558a815b31fff316 wrapper-store
+libuClibc-1.0.48.so  __libc_print_version    3d69d5170a61b056 banner
+libuClibc-1.0.48.so  peek_token              ac3005362040960b regex
+libuClibc-1.0.48.so  re_compile_internal     8cab36fceb44cc6e regex
+libuClibc-1.0.48.so  update_cur_sifted_state 26f9eeaf0eb3565a regex
+libuClibc-1.0.48.so  re_search_internal      6ee1f949aeb2ef68 regex
+libuClibc-1.0.48.so  recvfrom                05f4cbc8477d4cd3 wrapper-store
+libuClibc-1.0.48.so  sendto                  85108ef0b2efca22 wrapper-store
+libuClibc-1.0.48.so  __malloc_consolidate    a068967ddc70b3bf malloc
+libuClibc-1.0.48.so  mq_timedreceive         ab1f3214396b5d6c wrapper-store
+libuClibc-1.0.48.so  mq_timedsend            4b2b58f6cc07a49d wrapper-store
+libgcc_s.so.1        __divdi3                ce787043cf9d33b6 divdi
+libgcc_s.so.1        __moddi3                3509d7477a908611 divdi
+libgcc_s.so.1        __divmoddi4             99c21a5985c4a124 divdi
+libgcc_s.so.1        __udivdi3               fc6015e1843529ed divdi
+libgcc_s.so.1        __umoddi3               01b2647a371c909c divdi
+libgcc_s.so.1        __udivmoddi4            566906adb858d15b divdi
+libgcc_s.so.1        __gnu_mulhelperuda      08e10c093b8f0550 fixed-helper
+libgcc_s.so.1        __gnu_divhelperdq       3975fcf4ae220c78 fixed-helper
+libgcc_s.so.1        __gnu_saturate2dq       39376b30d0ee7f11 fixed-helper
+libgcc_s.so.1        __gnu_saturate2da       39376b30d0ee7f11 fixed-helper
+libgcc_s.so.1        __gnu_ssnegsq2          9d7366bf9ef39711 fixed-point
+libgcc_s.so.1        __gnu_ssnegdq2          aaebcd936b49993d fixed-point
+libgcc_s.so.1        __gnu_ssnegsa2          9d7366bf9ef39711 fixed-point
+libgcc_s.so.1        __gnu_ssnegda2          aaebcd936b49993d fixed-point
+libgcc_s.so.1        __gnu_satfractqqhq2     919746aa28198dfb fixed-point
+libgcc_s.so.1        __gnu_satfractqquqq     b1fe6c137edc23a6 fixed-point
+libgcc_s.so.1        __gnu_satfractqquhq     a723e9bd529a14af fixed-point
+libgcc_s.so.1        __gnu_satfractqqusq     35bd8e52b909f4e3 fixed-point
+libgcc_s.so.1        __gnu_satfractqqudq     a6cf67b29d272ec9 fixed-point
+libgcc_s.so.1        __gnu_satfractqquha     b1fe6c137edc23a6 fixed-point
+libgcc_s.so.1        __gnu_satfractqqusa     a723e9bd529a14af fixed-point
+libgcc_s.so.1        __gnu_satfractqquda     1aafee0c88827202 fixed-point
+libgcc_s.so.1        __gnu_satfracthqqq2     e11120ed3f1751c2 fixed-point
+libgcc_s.so.1        __gnu_satfracthqha      e11120ed3f1751c2 fixed-point
+libgcc_s.so.1        __gnu_satfracthquqq     a5597d012db1b3b4 fixed-point
+libgcc_s.so.1        __gnu_satfracthquhq     8d5c567a04f81ec5 fixed-point
+libgcc_s.so.1        __gnu_satfracthqusq     4aa227670779732a fixed-point
+libgcc_s.so.1        __gnu_satfracthqudq     06019050baf7e535 fixed-point
+libgcc_s.so.1        __gnu_satfracthquha     3024e866bc9557d2 fixed-point
+libgcc_s.so.1        __gnu_satfracthqusa     8d5c567a04f81ec5 fixed-point
+libgcc_s.so.1        __gnu_satfracthquda     718b02a10bb41a2c fixed-point
+libgcc_s.so.1        __gnu_satfractsqda      54ad8de811955bbe fixed-point
+libgcc_s.so.1        __gnu_satfractsquda     e5e96eacc61f447b fixed-point
+libgcc_s.so.1        __gnu_satfracthahq      2960b1b2e5bc24ed fixed-point
+libgcc_s.so.1        __gnu_satfracthasq      3280f6fc044f4a45 fixed-point
+libgcc_s.so.1        __gnu_satfracthadq      0bc39fd19e1a09e5 fixed-point
+libgcc_s.so.1        __gnu_satfracthauqq     c545b8ecf98eb79d fixed-point
+libgcc_s.so.1        __gnu_satfracthauhq     b51ba2a074c4938e fixed-point
+libgcc_s.so.1        __gnu_satfracthausq     c7554ff29ddc7034 fixed-point
+libgcc_s.so.1        __gnu_satfracthaudq     b778127b843e555c fixed-point
+libgcc_s.so.1        __gnu_satfracthauha     8d5c567a04f81ec5 fixed-point
+libgcc_s.so.1        __gnu_satfracthausa     9562e832e1fb50a3 fixed-point
+libgcc_s.so.1        __gnu_satfracthauda     de4114c15851d559 fixed-point
+libgcc_s.so.1        __gnu_satfractsasq      c11e5e487888860f fixed-point
+libgcc_s.so.1        __gnu_satfractsadq      2be48ec576dca44c fixed-point
+libgcc_s.so.1        __gnu_satfractsauqq     9c3e07b20e55d2a8 fixed-point
+libgcc_s.so.1        __gnu_satfractsaudq     6f54fb72cf9f32bb fixed-point
+libgcc_s.so.1        __gnu_satfractsauha     134098b75d76afd8 fixed-point
+libgcc_s.so.1        __gnu_satfractsauda     fe2b480449857a38 fixed-point
+libgcc_s.so.1        __gnu_satfractdadq      e813e70569984c8e fixed-point
+libgcc_s.so.1        __gnu_satfractdauqq     6065c0f3c490e65e fixed-point
+libgcc_s.so.1        __gnu_satfractdauhq     843d050fe5f18b5c fixed-point
+libgcc_s.so.1        __gnu_satfractdauha     9776868fb79a9394 fixed-point
+libgcc_s.so.1        __gnu_satfractdausa     6b4660acec8d6d43 fixed-point
+libgcc_s.so.1        __gnu_satfractuhaqq     e7183dfd88e63a71 fixed-point
+libgcc_s.so.1        __gnu_satfractuhahq     e5a22d1f5282dae9 fixed-point
+libgcc_s.so.1        __gnu_satfractuhasq     6d19f3f786da5dd9 fixed-point
+libgcc_s.so.1        __gnu_satfractuhadq     5fc8129a35211414 fixed-point
+libgcc_s.so.1        __gnu_satfractusasq     c0690614b0db56b5 fixed-point
+libgcc_s.so.1        __gnu_satfractusadq     0177431a98ffe67d fixed-point
+libgcc_s.so.1        __gnu_satfractudadq     6b91d409bd9783b1 fixed-point
+libgcc_s.so.1        __gnu_satfractqiqq      975993bbd059bbd9 fixed-point
+libgcc_s.so.1        __gnu_satfractqihq      478e6ab399d8890e fixed-point
+libgcc_s.so.1        __gnu_satfractqisq      6e92a3bda24a48ef fixed-point
+libgcc_s.so.1        __gnu_satfractqidq      8b55aa97893ca421 fixed-point
+libgcc_s.so.1        __gnu_satfractqiha      9b605cdb351b4f15 fixed-point
+libgcc_s.so.1        __gnu_satfracthiqq      0f91b9d974a5db33 fixed-point
+libgcc_s.so.1        __gnu_satfracthihq      478e6ab399d8890e fixed-point
+libgcc_s.so.1        __gnu_satfracthisq      6e92a3bda24a48ef fixed-point
+libgcc_s.so.1        __gnu_satfracthidq      8b55aa97893ca421 fixed-point
+libgcc_s.so.1        __gnu_satfracthiha      b3b494e10b5cd79f fixed-point
+libgcc_s.so.1        __gnu_satfracthiuqq     23bca904a4ee0621 fixed-point
+libgcc_s.so.1        __gnu_satfracthiuha     b1b63528f9a05430 fixed-point
+libgcc_s.so.1        __gnu_satfractsiqq      15cdeaaf078d4c2d fixed-point
+libgcc_s.so.1        __gnu_satfractsihq      a41517eba82e8e1f fixed-point
+libgcc_s.so.1        __gnu_satfractsisq      70d7b1bf28a69929 fixed-point
+libgcc_s.so.1        __gnu_satfractsidq      8b55aa97893ca421 fixed-point
+libgcc_s.so.1        __gnu_satfractsiha      a228271c61264300 fixed-point
+libgcc_s.so.1        __gnu_satfractsisa      873b538cbd24a873 fixed-point
+libgcc_s.so.1        __gnu_satfractdiqq      0869bba263afab85 fixed-point
+libgcc_s.so.1        __gnu_satfractdihq      fd3abf679e0c5a3c fixed-point
+libgcc_s.so.1        __gnu_satfractdisq      a0f766d87d3cf9d0 fixed-point
+libgcc_s.so.1        __gnu_satfractdidq      fcc37fcd53d255cf fixed-point
+libgcc_s.so.1        __gnu_satfractdiha      53a3f95836a83aae fixed-point
+libgcc_s.so.1        __gnu_satfractdisa      b92264cdc1463e5f fixed-point
+libgcc_s.so.1        __gnu_satfractdida      71a3fdac975b067c fixed-point
+libgcc_s.so.1        __gnu_satfractunsqiqq   01e10239af4e7222 fixed-point
+libgcc_s.so.1        __gnu_satfractunsqihq   eb4090c684b02973 fixed-point
+libgcc_s.so.1        __gnu_satfractunsqisq   4a27e49ad85f6aa6 fixed-point
+libgcc_s.so.1        __gnu_satfractunsqidq   02360b700e79e9db fixed-point
+libgcc_s.so.1        __gnu_satfractunsqisa   607094407b7f9c1a fixed-point
+libgcc_s.so.1        __gnu_satfractunsqida   c426e7abad254a04 fixed-point
+libgcc_s.so.1        __gnu_satfractunshiqq   4e865dd2d9dcac92 fixed-point
+libgcc_s.so.1        __gnu_satfractunshihq   33fcfa592d86d119 fixed-point
+libgcc_s.so.1        __gnu_satfractunshisq   4a27e49ad85f6aa6 fixed-point
+libgcc_s.so.1        __gnu_satfractunshidq   02360b700e79e9db fixed-point
+libgcc_s.so.1        __gnu_satfractunshiha   00c3072e003576fa fixed-point
+libgcc_s.so.1        __gnu_satfractunssiqq   3fce89977cabaf29 fixed-point
+libgcc_s.so.1        __gnu_satfractunssihq   88ae2745cb2ac3b8 fixed-point
+libgcc_s.so.1        __gnu_satfractunssisq   4a27e49ad85f6aa6 fixed-point
+libgcc_s.so.1        __gnu_satfractunssidq   02360b700e79e9db fixed-point
+libgcc_s.so.1        __gnu_satfractunssiha   50d2549711e1069e fixed-point
+libgcc_s.so.1        __gnu_satfractunssisa   c0690614b0db56b5 fixed-point
+libgcc_s.so.1        __gnu_satfractunsdiqq   d735240081d59143 fixed-point
+libgcc_s.so.1        __gnu_satfractunsdihq   31a329a0dbb38904 fixed-point
+libgcc_s.so.1        __gnu_satfractunsdisq   7c470ec0ba950cf3 fixed-point
+libgcc_s.so.1        __gnu_satfractunsdidq   5e27a23c65293a88 fixed-point
+libgcc_s.so.1        __gnu_satfractunsdiha   e3f97b11051d6f84 fixed-point
+libgcc_s.so.1        __gnu_satfractunsdisa   2e78c58b2e55e2fc fixed-point
+libgcc_s.so.1        unwind_phase2_forced    2c6410e47a1cfc60 unwinder
+libgcc_s.so.1        __gnu_unwind_pr_common  6293ec1ca2979fa0 unwinder
+libgcc_s.so.1        _Unwind_VRS_Pop         9c1364c2237cc7f8 unwinder
+libgcc_s.so.1        __gnu_unwind_execute    c622cce6068c5d4c unwinder
+libgcc_s.so.1        base_of_encoded_value   3868d26de5668624 unwinder

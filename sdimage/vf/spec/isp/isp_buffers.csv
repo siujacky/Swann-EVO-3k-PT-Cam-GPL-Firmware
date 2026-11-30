@@ -1,0 +1,6 @@
+mmb_name,phys,slot_size,slots,used_bytes,mmb_size(name) from dmesg,app mappings (MMB_USER_REMAP*),FLUSH_DCACHE_DIRTY records,role
+isp_be_buff,0x3DEBE000,0x2400,5,0xb400,49152 (isp_be_buff),cached 0xb400 x1,169,"BE algorithm (register) buffers: app writes one slot per frame, kernel DMAs 7 windows into ISP BE registers"
+isp_fe_buff,0x3DECA000,0x100,1,0x100,4096 (isp_fe_buff),cached 0x100 x1,185,FE algorithm buffer: app writes it every frame
+isp_be_stat,0x3DECD000,0x17c8,2,0x2f90,12288 (isp_be_stat),cached 0x2f90 x1; cached 0x17c8 x9; cached 0x17c8 x104,0,"BE statistics: kernel formats AE zones, 256-bin histogram, AWB sums into it every frame (double buffered)"
+isp_fe_stat,0x3DECC000,0x8,1,0x8,4096 (isp_fe_stat),cached 0x8 x102,0,FE statistics (8 bytes)
+isp_user_proc,0x3DED1000,0x4000,1,0x4000,16384 (isp_user_proc),cached 0x4000 x1,0,"user proc text buffer of the ISP library (shown by the kernel proc entry ""isp"")"

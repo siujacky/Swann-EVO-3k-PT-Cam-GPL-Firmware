@@ -1,0 +1,8 @@
+Dropbear 2026.94 (sha256 e098034a843699200c8c977a991fff73159735bf795d5f72ef672c41a6b1ae81, signature by F7347EF2EE2E07A267628CA944931494F29C6773)
+programs: dropbear dropbearkey scp (multi-call: the name it is started as picks the program)
+size: 322692 bytes, static, stripped
+kex: curve25519-sha256 curve25519-sha256@libssh.org sntrup761x25519-sha512 sntrup761x25519-sha512@openssh.com
+sig: ecdsa-sha2-nistp256 ecdsa-sha2-nistp384 ecdsa-sha2-nistp521 rsa-sha2-256 sk-ecdsa-sha2-nistp256@openssh.com sk-ssh-ed25519@openssh.com ssh-ed25519
+cipher: aes128-ctr aes256-ctr chacha20-poly1305@openssh.com
+mac: hmac-sha2-256 hmac-sha2-512
+compress: none

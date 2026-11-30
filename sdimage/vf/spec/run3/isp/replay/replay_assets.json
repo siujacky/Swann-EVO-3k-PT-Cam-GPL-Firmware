@@ -1,0 +1,175 @@
+{
+ "note": "BE slot images (0x2400 B) and FE images (0x100 B) copied unchanged from the newest slot of a steady sample. A replayer writes its own frame number (BE 0x1858, 0x2120 = frame+1, FE 0x08), the sync records (data + update flags), the gains and (optionally) WB/CCM every frame; see be_field_map.csv.",
+ "assets": {
+  "be_day_base.bin": {
+   "sample": "A2s1",
+   "uptime_s": 271.158,
+   "local_time": "08:17:14.903",
+   "slot": 2,
+   "frame": 3097,
+   "sha256": "8689060002194ef5ed1e6b3379a572c65d5f271764be50ef6243e372ce2e8b82",
+   "ae": {
+    "lines": 2245,
+    "int_time_us": 49888,
+    "gain_code": 41,
+    "again_x1024": 2624,
+    "isp_dgain_x4096": 4096,
+    "iso": 256
+   },
+   "awb": {
+    "wb": {
+     "gr": 4096,
+     "r": 7472,
+     "gb": 4096,
+     "b": 8528
+    },
+    "ccm_x512_row_major_c00_to_c22": [
+     1160,
+     -178,
+     -470,
+     -300,
+     780,
+     32,
+     12,
+     -898,
+     1398
+    ],
+    "ccm_enable": 1,
+    "co_temp_text": 4277
+   },
+   "identical_to_other_slots_of_sample_except_counters": true
+  },
+  "be_dayC_base.bin": {
+   "sample": "C2s1",
+   "uptime_s": 587.932,
+   "local_time": "08:22:31.677",
+   "slot": 3,
+   "frame": 9428,
+   "sha256": "3ec2ef1baca1b9b3ad0700ff474b4252452960dad6dc6a9142a209246a5165c3",
+   "ae": {
+    "lines": 2245,
+    "int_time_us": 49888,
+    "gain_code": 39,
+    "again_x1024": 2496,
+    "isp_dgain_x4096": 4112,
+    "iso": 245
+   },
+   "awb": {
+    "wb": {
+     "gr": 4096,
+     "r": 7408,
+     "gb": 4096,
+     "b": 8592
+    },
+    "ccm_x512_row_major_c00_to_c22": [
+     1168,
+     -176,
+     -480,
+     -306,
+     784,
+     34,
+     16,
+     -908,
+     1404
+    ],
+    "ccm_enable": 1,
+    "co_temp_text": 4244
+   },
+   "identical_to_other_slots_of_sample_except_counters": true
+  },
+  "be_night_base.bin": {
+   "sample": "B2s1",
+   "uptime_s": 437.744,
+   "local_time": "08:20:01.490",
+   "slot": 2,
+   "frame": 6427,
+   "sha256": "14769e266f8b7d43171dfc56ddad59c4edbbdce13aafd334badc309529db7a94",
+   "ae": {
+    "lines": 749,
+    "int_time_us": 16644,
+    "gain_code": 0,
+    "again_x1024": 1024,
+    "isp_dgain_x4096": 4160,
+    "iso": 101
+   },
+   "awb": {
+    "wb": {
+     "gr": 4096,
+     "r": 4864,
+     "gb": 4096,
+     "b": 9168
+    },
+    "ccm_x512_row_major_c00_to_c22": [
+     1152,
+     -180,
+     -460,
+     -302,
+     786,
+     28,
+     14,
+     -906,
+     1404
+    ],
+    "ccm_enable": 0,
+    "co_temp_text": 3204
+   },
+   "identical_to_other_slots_of_sample_except_counters": true
+  },
+  "fe_day.bin": {
+   "sample": "A2s1",
+   "frame": 3097,
+   "sha256": "db542a79e343d46225c30193e42aac3a490b400790f9bf45d03679eda7f701b4",
+   "words": {
+    "0x08 frame": 3097,
+    "0x12 u16": 20,
+    "0x14 hts": 3013,
+    "0x18 vts": 2250
+   }
+  },
+  "fe_night.bin": {
+   "sample": "B2s1",
+   "frame": 6427,
+   "sha256": "74df91388404be02ccbf6035e4d87d9df60313aeb4f93fa90c06bfd6829f78b2",
+   "words": {
+    "0x08 frame": 6427,
+    "0x12 u16": 20,
+    "0x14 hts": 3013,
+    "0x18 vts": 2250
+   }
+  }
+ },
+ "per_frame_fields": [
+  "0x030c elsc_coef_R",
+  "0x031c elsc_coef_G",
+  "0x032c elsc_coef_B",
+  "0x033c elsc_max_rgb",
+  "0x0374 wb_gain",
+  "0x038c isp_dgain",
+  "0x04e4 elsc_derived",
+  "0x1174 drc_curve",
+  "0x1480 ccm",
+  "0x1538 w4_gain_1538",
+  "0x1540 w4_gain_1540",
+  "0x160a w5_bank0_iso_u16",
+  "0x161b w5_bank0_iso_u8",
+  "0x161c w5_bank0_bit16",
+  "0x162f w5_bank0_u8_162f",
+  "0x164a w5_bank1_iso_u16",
+  "0x165b w5_bank1_iso_u8",
+  "0x165c w5_bank1_bit16",
+  "0x166f w5_bank1_u8_166f",
+  "0x1858 frame_no",
+  "0x18ac sync_rec0_3101",
+  "0x18cc sync_rec1_3100",
+  "0x18ec sync_rec2_4007",
+  "0x190c sync_rec3_3102",
+  "0x192c sync_rec4_401d",
+  "0x194c sync_rec5_4003",
+  "0x20ac sync_isp_dgain",
+  "0x20c8 ae_iso",
+  "0x20cc ae_int_time_us",
+  "0x20dc ae_isp_dgain",
+  "0x20f4 ae_again",
+  "0x2120 frame_no_plus1"
+ ]
+}

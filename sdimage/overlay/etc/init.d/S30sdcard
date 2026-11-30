@@ -1,0 +1,17 @@
+#!/bin/sh
+# cctv-sd: mount the SD card's first partition READ-ONLY at a private path.
+# Deliberately not /mnt/sdcard/*: the vendor app watches those paths for its
+# developer hooks (dev.ini, DEBUG, an app binary override).
+
+case "$1" in
+  start)
+    mkdir -p /run/sdboot
+    for i in 1 2 3 4 5; do [ -b /dev/mmcblk1p1 ] && break; sleep 1; done
+    if mount -t vfat -o ro /dev/mmcblk1p1 /run/sdboot 2>/dev/null; then
+      echo "[sd] SD card mounted read-only at /run/sdboot"
+    else
+      echo "[sd] no SD card partition mounted"
+    fi
+    ;;
+esac
+exit 0

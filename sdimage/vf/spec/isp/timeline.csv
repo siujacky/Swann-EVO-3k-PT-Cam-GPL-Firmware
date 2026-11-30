@@ -1,0 +1,182 @@
+run,t_trace_s,source,event,detail
+run1,0.0014,tracer,IRCTL armed,"IR override armed: write 0 (auto), 1 (force day), 2 (force night) or m (mark) to /tmp/xmtrace_ir (app state byte 0, algorithm state word 0)"
+run1,14.1003,trace,GPIO_SETUP,pin 24 (IR-cut B) setup arg 1
+run1,14.1021,trace,GPIO_SETUP,pin 23 (IR-cut A) setup arg 1
+run1,14.1048,trace,GPIO_SET_VALUE,pin 23 (IR-cut A) value 1
+run1,14.405,trace,GPIO_SET_VALUE,pin 24 (IR-cut B) value 0
+run1,14.7052,trace,GPIO_SET_VALUE,pin 23 (IR-cut A) value 0
+run1,15.0054,trace,GPIO_SET_VALUE,pin 24 (IR-cut B) value 0
+run1,15.0055,trace,GPIO_SETUP,pin 20 (IR LED) setup arg 1
+run1,15.0068,trace,GPIO_SET_VALUE,pin 20 (IR LED) value 0
+run1,45.108,app log,line,[NOTICE] Found Sensor: MIS4001
+run1,45.108,app log,line,[WARNING] IQ PATH:
+run1,45.108,app log,line,[WARNING]     DAY   50HZ: /mnt/data/PQBin_day_mis4001.bin
+run1,45.109,app log,line,[WARNING]     NIGHT 50HZ: /mnt/data/PQBin_night_mis4001.bin
+run1,45.109,app log,line,[WARNING]     DAY   60HZ: /mnt/data/PQBin_day_mis4001_60HZ.bin
+run1,45.109,app log,line,[WARNING]     NIGHT 60HZ: /mnt/data/PQBin_night_mis4001_60HZ.bin
+run1,45.109,app log,line,"[INFO] sensor_info.width 2304, sensor_info.height 1728 fps:25"
+run1,45.113,app log,line,[PRINT] [SENSOR]mis4001_set_slave_addr[470]: Sensor dev [0] set slave addr 0x60 success.
+run1,45.113,app log,line,[PRINT] [SENSOR]mis4001_i2c_init[498]: ====== i2c[0] init success!=======
+run1,45.114,app log,line,[PRINT] [SENSOR]mis4001_set_wdr_mode[414]: linear mode
+run1,45.116,app log,line,[PRINT] [SENSOR]mis4001_master_calc_fps[116]: mis4001 set fps = 20.000000
+run1,45.12,app log,line,[PRINT] [ISP]isp_init[1129]: isp[1] init success
+run1,45.12,app log,line,[PRINT] [sample_comm_vi_start_dev]-477: [2026-11-29 04:09:11] [PRINT] mipi_rate: 678.
+run1,45.122,app log,line,[PRINT] [ISP]isp_start[522]: isp1 start.
+run1,45.122,app log,line,[PRINT] [ISP]isp_run[804]: isp run.
+run1,45.187,app log,line,[PRINT] [SENSOR]mis4001_2lane_linear_2304x1728_init[417]: ==================================================================================
+run1,45.187,app log,line,[PRINT] [SENSOR]mis4001_2lane_linear_2304x1728_init[418]: =============== MIS4001_4M_25FPS_10BIT_LINEAR_Init_OK! ===========================
+run1,45.187,app log,line,[PRINT] [SENSOR]mis4001_2lane_linear_2304x1728_init[419]: ==================================================================================
+run1,45.248,app log,line,[WARNING] ir mode: auto[2026-11-29 04:09:12] [INFO] Generating font size 78...
+run1,50.918,app log,line,[INFO] EVENT - IrLedOp
+run1,50.918,app log,line,[INFO] Set to DAY mode
+run1,50.9188,trace,write /dev/stepper0,'6 0' (IR off: IR-cut in)
+run1,50.9326,trace,fopen,/mnt/data/PQBin_day_mis4001_60HZ.bin
+run1,50.9336,trace,"_IOR('Y',0x0e,4) /dev/sys",out 01000000 (issued during every PQBin import)
+run1,50.934,app log,line,[NOTICE] Load 60 HZ IQ
+run1,50.934,app log,line,[WARNING] Import PQ Bin file: /mnt/data/PQBin_day_mis4001_60HZ.bin
+run1,50.934,app log,line,[PRINT] isp[0].length=111304
+run1,50.934,app log,line,[PRINT] isp[1].length=1120
+run1,50.934,app log,line,[PRINT] isp[2].length=7280
+run1,50.934,app log,line,[PRINT] isp[3].length=0
+run1,50.934,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import isp success.
+run1,50.935,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import awb success.
+run1,50.935,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import ae success.
+run1,50.935,app log,line,[PRINT] Import ISP total len: 119852
+run1,50.936,app log,DN state,DAY
+run1,53.892,app log,line,[INFO] EVENT - IrLedOp
+run1,53.892,app log,line,[INFO] Set to NIGHT mode
+run1,53.8928,trace,write /dev/stepper0,'6 1' (IR on: IR-cut out + IR LED)
+run1,53.9066,trace,fopen,/mnt/data/PQBin_night_mis4001_60HZ.bin
+run1,53.9077,trace,"_IOR('Y',0x0e,4) /dev/sys",out 01000000 (issued during every PQBin import)
+run1,53.908,app log,line,[NOTICE] Load 60 HZ IQ
+run1,53.908,app log,line,[WARNING] Import PQ Bin file: /mnt/data/PQBin_night_mis4001_60HZ.bin
+run1,53.908,app log,line,[PRINT] isp[0].length=111304
+run1,53.908,app log,line,[PRINT] isp[1].length=1120
+run1,53.908,app log,line,[PRINT] isp[2].length=7280
+run1,53.908,app log,line,[PRINT] isp[3].length=0
+run1,53.91,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import isp success.
+run1,53.91,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import awb success.
+run1,53.91,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import ae success.
+run1,53.91,app log,line,[PRINT] Import ISP total len: 119852
+run1,53.992,app log,DN state,NIGHT
+run1,147.721,app log (stdout flushed at exit),DN,[DN] >>> switch to NIGHT (open IR + IR-cut)
+run2,0.0013,tracer,IRCTL armed,"IR override armed: write 0 (auto), 1 (force day), 2 (force night) or m (mark) to /tmp/xmtrace_ir (app state byte 0, algorithm state word 0)"
+run2,14.1,trace,GPIO_SETUP,pin 24 (IR-cut B) setup arg 1
+run2,14.1015,trace,GPIO_SETUP,pin 23 (IR-cut A) setup arg 1
+run2,14.1042,trace,GPIO_SET_VALUE,pin 23 (IR-cut A) value 1
+run2,14.4044,trace,GPIO_SET_VALUE,pin 24 (IR-cut B) value 0
+run2,14.7046,trace,GPIO_SET_VALUE,pin 23 (IR-cut A) value 0
+run2,15.0048,trace,GPIO_SET_VALUE,pin 24 (IR-cut B) value 0
+run2,15.0049,trace,GPIO_SETUP,pin 20 (IR LED) setup arg 1
+run2,15.0062,trace,GPIO_SET_VALUE,pin 20 (IR LED) value 0
+run2,45.108,app log,line,[NOTICE] Found Sensor: MIS4001
+run2,45.108,app log,line,[WARNING] IQ PATH:
+run2,45.108,app log,line,[WARNING]     DAY   50HZ: /mnt/data/PQBin_day_mis4001.bin
+run2,45.108,app log,line,[WARNING]     NIGHT 50HZ: /mnt/data/PQBin_night_mis4001.bin
+run2,45.108,app log,line,[WARNING]     DAY   60HZ: /mnt/data/PQBin_day_mis4001_60HZ.bin
+run2,45.108,app log,line,[WARNING]     NIGHT 60HZ: /mnt/data/PQBin_night_mis4001_60HZ.bin
+run2,45.108,app log,line,"[INFO] sensor_info.width 2304, sensor_info.height 1728 fps:25"
+run2,45.113,app log,line,[PRINT] [SENSOR]mis4001_set_slave_addr[470]: Sensor dev [0] set slave addr 0x60 success.
+run2,45.113,app log,line,[PRINT] [SENSOR]mis4001_i2c_init[498]: ====== i2c[0] init success!=======
+run2,45.113,app log,line,[PRINT] [SENSOR]mis4001_set_wdr_mode[414]: linear mode
+run2,45.115,app log,line,[PRINT] [SENSOR]mis4001_master_calc_fps[116]: mis4001 set fps = 20.000000
+run2,45.119,app log,line,[PRINT] [ISP]isp_init[1129]: isp[1] init success
+run2,45.12,app log,line,[PRINT] [sample_comm_vi_start_dev]-477: [2026-11-29 04:12:38] [PRINT] mipi_rate: 678.
+run2,45.121,app log,line,[PRINT] [ISP]isp_start[522]: isp1 start.
+run2,45.121,app log,line,[PRINT] [ISP]isp_run[804]: isp run.
+run2,45.186,app log,line,[PRINT] [SENSOR]mis4001_2lane_linear_2304x1728_init[417]: ==================================================================================
+run2,45.187,app log,line,[PRINT] [SENSOR]mis4001_2lane_linear_2304x1728_init[418]: =============== MIS4001_4M_25FPS_10BIT_LINEAR_Init_OK! ===========================
+run2,45.187,app log,line,[PRINT] [SENSOR]mis4001_2lane_linear_2304x1728_init[419]: ==================================================================================
+run2,45.247,app log,line,[WARNING] ir mode: auto[2026-11-29 04:12:39] [INFO] Generating font size 78...
+run2,50.918,app log,line,[INFO] EVENT - IrLedOp
+run2,50.918,app log,line,[INFO] Set to DAY mode
+run2,50.9185,trace,write /dev/stepper0,'6 0' (IR off: IR-cut in)
+run2,50.9323,trace,fopen,/mnt/data/PQBin_day_mis4001_60HZ.bin
+run2,50.9332,trace,"_IOR('Y',0x0e,4) /dev/sys",out 01000000 (issued during every PQBin import)
+run2,50.934,app log,line,[NOTICE] Load 60 HZ IQ
+run2,50.934,app log,line,[WARNING] Import PQ Bin file: /mnt/data/PQBin_day_mis4001_60HZ.bin
+run2,50.934,app log,line,[PRINT] isp[0].length=111304
+run2,50.934,app log,line,[PRINT] isp[1].length=1120
+run2,50.934,app log,line,[PRINT] isp[2].length=7280
+run2,50.934,app log,line,[PRINT] isp[3].length=0
+run2,50.934,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import isp success.
+run2,50.934,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import awb success.
+run2,50.934,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import ae success.
+run2,50.935,app log,line,[PRINT] Import ISP total len: 119852
+run2,50.935,app log,DN state,DAY
+run2,53.893,app log,line,[INFO] EVENT - IrLedOp
+run2,53.893,app log,line,[INFO] Set to NIGHT mode
+run2,53.8931,trace,write /dev/stepper0,'6 1' (IR on: IR-cut out + IR LED)
+run2,53.9063,trace,fopen,/mnt/data/PQBin_night_mis4001_60HZ.bin
+run2,53.907,app log,line,[NOTICE] Load 60 HZ IQ
+run2,53.907,app log,line,[WARNING] Import PQ Bin file: /mnt/data/PQBin_night_mis4001_60HZ.bin
+run2,53.907,app log,line,[PRINT] isp[0].length=111304
+run2,53.907,app log,line,[PRINT] isp[1].length=1120
+run2,53.9076,trace,"_IOR('Y',0x0e,4) /dev/sys",out 01000000 (issued during every PQBin import)
+run2,53.908,app log,line,[PRINT] isp[2].length=7280
+run2,53.908,app log,line,[PRINT] isp[3].length=0
+run2,53.908,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import isp success.
+run2,53.909,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import awb success.
+run2,53.909,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import ae success.
+run2,53.911,app log,line,[PRINT] Import ISP total len: 119852
+run2,53.993,app log,DN state,NIGHT
+run2,208.1773,tracer,IRCTL set,"force night (app state byte 1, algorithm state word 1)"
+run2,208.1774,tracer,NOTE,switch window: IR set
+run2,208.193,app log,line,[INFO] EVENT - IrLedOp
+run2,208.193,app log,line,[INFO] Set to NIGHT mode
+run2,208.1932,trace,write /dev/stepper0,'6 1' (IR on: IR-cut out + IR LED)
+run2,208.2063,trace,fopen,/mnt/data/PQBin_night_mis4001_60HZ.bin
+run2,208.2069,trace,"_IOR('Y',0x0e,4) /dev/sys",out 01000000 (issued during every PQBin import)
+run2,208.209,app log,line,[NOTICE] Load 60 HZ IQ
+run2,208.209,app log,line,[WARNING] Import PQ Bin file: /mnt/data/PQBin_night_mis4001_60HZ.bin
+run2,208.209,app log,line,[PRINT] isp[0].length=111304
+run2,208.209,app log,line,[PRINT] isp[1].length=1120
+run2,208.209,app log,line,[PRINT] isp[2].length=7280
+run2,208.209,app log,line,[PRINT] isp[3].length=0
+run2,208.209,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import isp success.
+run2,208.21,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import awb success.
+run2,208.21,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import ae success.
+run2,208.211,app log,line,[PRINT] Import ISP total len: 119852
+run2,209.178,tracer,IRCTL reached,"reached (app state byte 1, algorithm state word 1)"
+run2,228.1858,tracer,NOTE,switch window: time up
+run2,524.4035,tracer,IRCTL set,"force day (app state byte 1, algorithm state word 1)"
+run2,524.4035,tracer,NOTE,switch window: IR set
+run2,524.492,app log,line,[INFO] EVENT - IrLedOp
+run2,524.492,app log,line,[INFO] Set to DAY mode
+run2,524.4924,trace,write /dev/stepper0,'6 0' (IR off: IR-cut in)
+run2,524.5063,trace,fopen,/mnt/data/PQBin_day_mis4001_60HZ.bin
+run2,524.5067,trace,"_IOR('Y',0x0e,4) /dev/sys",out 01000000 (issued during every PQBin import)
+run2,524.507,app log,line,[NOTICE] Load 60 HZ IQ
+run2,524.507,app log,line,[WARNING] Import PQ Bin file: /mnt/data/PQBin_day_mis4001_60HZ.bin
+run2,524.507,app log,line,[PRINT] isp[0].length=111304
+run2,524.507,app log,line,[PRINT] isp[1].length=1120
+run2,524.507,app log,line,[PRINT] isp[2].length=7280
+run2,524.507,app log,line,[PRINT] isp[3].length=0
+run2,524.507,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import isp success.
+run2,524.507,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import awb success.
+run2,524.507,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import ae success.
+run2,524.507,app log,line,[PRINT] Import ISP total len: 119852
+run2,525.4062,tracer,IRCTL reached,"reached (app state byte 0, algorithm state word 1)"
+run2,544.4039,tracer,NOTE,switch window: time up
+run2,662.5022,tracer,IRCTL set,"auto (the algorithm's state word set to day, the current state) (app state byte 0, algorithm state word 0)"
+run2,662.5022,tracer,NOTE,switch window: IR set
+run2,662.593,app log,DN state,DAY
+run2,665.493,app log,line,[INFO] EVENT - IrLedOp
+run2,665.493,app log,line,[INFO] Set to NIGHT mode
+run2,665.4936,trace,write /dev/stepper0,'6 1' (IR on: IR-cut out + IR LED)
+run2,665.5063,trace,fopen,/mnt/data/PQBin_night_mis4001_60HZ.bin
+run2,665.5067,trace,"_IOR('Y',0x0e,4) /dev/sys",out 01000000 (issued during every PQBin import)
+run2,665.507,app log,line,[NOTICE] Load 60 HZ IQ
+run2,665.507,app log,line,[WARNING] Import PQ Bin file: /mnt/data/PQBin_night_mis4001_60HZ.bin
+run2,665.507,app log,line,[PRINT] isp[0].length=111304
+run2,665.507,app log,line,[PRINT] isp[1].length=1120
+run2,665.507,app log,line,[PRINT] isp[2].length=7280
+run2,665.507,app log,line,[PRINT] isp[3].length=0
+run2,665.507,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import isp success.
+run2,665.507,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import awb success.
+run2,665.507,app log,line,[PRINT] [ISP]isp_vreg_import[492]: ISP[1] import ae success.
+run2,665.507,app log,line,[PRINT] Import ISP total len: 119852
+run2,665.593,app log,DN state,NIGHT
+run2,682.5026,tracer,NOTE,switch window: time up
+run2,804.645,app log (stdout flushed at exit),DN,[DN] >>> switch to NIGHT (open IR + IR-cut)
+run2,804.645,app log (stdout flushed at exit),DN,[DN] >>> switch to NIGHT (open IR + IR-cut)

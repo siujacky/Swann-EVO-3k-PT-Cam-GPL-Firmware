@@ -1,0 +1,26 @@
+--- a/README.md
++++ b/README.md
+@@ -182,6 +182,14 @@
+ - Removed: "God mode" (passwordless root telnet), telnetd/tftpd, MAC-derived root password, SD-card
+   auto-format + developer hooks (dev.ini/DEBUG/app override), eFuse burning, env-rewriting scripts,
+   vendor dev scripts (NFS mount, flash_*.sh), iperf3, DHCP server, `route` applet.
++- Rootfs clean-up (STOCK_AUDIT.md step 1): the flash controller's raw command interface
++  `/proc/flash/regop/spinor` (+ `.data`) is hidden at boot (`/dev/null` bound over it); `xm_otp` (OTP/eFuse
++  programming) is no longer loaded, nor `xm_pm` / `xm_fb` (they failed at every boot); dead stock files removed
++  (rtl8192cu firmware, `libgcc_s.so`, `libc.so.1`, motd, fs-version); our own `S00devs`, `S01udev`, `S04gpio`
++  (the stock GPIO sequence, minus the refused write to the button pin) and `/etc` hostname / hosts / group /
++  mdev.conf. `regulatory.db` (wireless-regdb 2023.09.01, the last release signed with the key this kernel trusts)
++  is in `/lib/firmware`, but this kernel asks for it before the root filesystem is mounted, so the boot log keeps
++  saying "failed to load regulatory.db" (`sdimage/regdb/INTEGRATION.md`).
+ - BusyBox replaced: vendor 1.27.2 → 1.38.0 built from the verified busybox.net tarball
+   (`sdimage\busybox\build_busybox.sh`, config in `busybox.config`): 98 applets, no telnetd/httpd/ftpd/
+   tftpd/nc/udhcpd/login/su, no HTTPS/TLS client.
+@@ -242,6 +250,8 @@
+    same source and options: `build_dropbear.sh native`, then `test_dropbear.sh native`.
+ 4. `wsl -d Ubuntu-24.04 -- bash /mnt/c/cctv-1/sdimage/build.sh` → `sdimage\out\rootfs.sq` (≤ 2 MiB; the
+    build fails if `/bin/sh`, `/sbin/init` or other essential applet links are missing).
++   Test builds that leave `sdimage\out` alone: `OUT=<dir> WORK=<dir> bash .../build.sh`. Tests of the rootfs
++   init scripts and the image (stock vs ours dry run, regdb checks): `sdimage\regdb\tests\run_all.sh`.
+    Vendor partitions: `build_parts.sh` → `out\app.sq`, `out\data.sq`.
+ 5. Put the images on SD partition 1 (`sd_boot.py stage --url ... --md5 ...` from a running camera), reach
+    U-Boot, **RAM-test first**: `sd_boot.py testboot --from-sd` (nothing written), then

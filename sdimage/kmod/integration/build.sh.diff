@@ -1,0 +1,39 @@
+# sdimage/build.sh as integrated in cctv-sd v0.8 (sha256 360b4aea90a77e042846470ff9c26d606552d7a7c7f1cfe8fafd6ff16f8f7568): ALREADY APPLIED - do not apply it again (patch refuses it as previously applied); patch -R -p1 takes kmod's two blocks out again
+--- a/sdimage/build.sh
++++ b/sdimage/build.sh
+@@ -111,6 +111,21 @@
+         "$R/lib/firmware/"
+ echo "   + /lib/firmware/{regulatory.db,regulatory.db.p7s,LICENSE.wireless-regdb} ($(sed -n 1p "$HERE/regdb/build-info.txt" | cut -d' ' -f1-2), ISC)"
+ 
++echo "== kernel modules (byte-exact copy; built by kmod/build_kmod.sh, loaded by S97media)"
++# cctv-sd's own GPL-2.0 motor.ko + gpio_driver.ko (STOCK_AUDIT.md step 2 #6, kmod/INTEGRATION.md).
++# The stock ones stay in the data partition: S97media loads them when ours cannot be loaded, when
++# /mnt/persist/cctv/kmod-stock exists, and for one boot after a boot with ours that ended early.
++( cd "$HERE/kmod/out" && sha256sum --quiet -c SHA256SUMS ) || { echo "ERROR: kmod/out does not match kmod/out/SHA256SUMS"; exit 1; }
++install -d "$R/lib/modules/cctv"
++for m in motor gpio_driver; do
++    install -m 644 "$HERE/kmod/out/$m.ko" "$R/lib/modules/cctv/$m.ko"
++    v=$(tr '\0' '\n' < "$R/lib/modules/cctv/$m.ko" | sed -n 's/^vermagic=//p')
++    [ "$v" = "5.10.130 preempt mod_unload ARMv7 thumb2 p2v8 " ] || { echo "ERROR: $m.ko vermagic '$v'"; exit 1; }
++done
++grep -q '/lib/modules/cctv/' "$R/etc/init.d/S97media" && grep -q 'kmod-trying' "$R/etc/init.d/S97media" ||
++    { echo "ERROR: S97media does not load /lib/modules/cctv with the crash guard (kmod/INTEGRATION.md)"; exit 1; }
++echo "   + /lib/modules/cctv/{motor,gpio_driver}.ko (GPL-2.0; source and build: kmod/)"
++
+ echo "== wpa_supplicant (byte-exact copy; built by wpa/build_wpa.sh: hostap 2.12, static, replaces the stock 2.11)"
+ # The stock binary is a dynamic uClibc build with GPL-3.0 wolfSSL inside; ours is static musl with
+ # hostap's own crypto (nl80211 + wext, control socket, AP mode; no EAP / WPS / P2P / SAE). Same path
+@@ -226,6 +241,13 @@
+     echo "ERROR: rootfs.sq is $size bytes, over the $MAX_INITRD-byte initrd window"; exit 1
+ fi
+ cp "$STOCK/kernel.bin" "$OUT/zImage"
++# reminder while cctv-sd's own kernel modules (kmod/) have not passed their RAM test; the marker
++# file goes once they have (build_kmod.sh writes it again whenever the module bytes change)
++if [ -e "$HERE/kmod/RAM-TEST-PENDING" ]; then
++    echo "== NOTE: this image contains cctv-sd's own motor.ko / gpio_driver.ko, NOT yet RAM-tested on the"
++    echo "   camera: RAM-test it (sdimage/V08_RAMTEST.md) before any flash. Delete"
++    echo "   sdimage/kmod/RAM-TEST-PENDING once the test passed."
++fi
+ ( cd "$OUT" && sha256sum zImage rootfs.sq > SHA256SUMS )
+ echo "== done: rootfs.sq $size bytes (limit $MAX_INITRD)"
+ cat "$OUT/SHA256SUMS"

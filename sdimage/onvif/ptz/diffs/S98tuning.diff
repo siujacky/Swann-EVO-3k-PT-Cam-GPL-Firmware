@@ -1,0 +1,36 @@
+--- a/sdimage/overlay/etc/init.d/S98tuning
++++ b/sdimage/overlay/etc/init.d/S98tuning
+@@ -5,6 +5,12 @@
+ #    contents (and none of the vendor's debug/factory keys) can reach the app.
+ #    stock live view: 960x720 @ 384 kbit/s, QP 49-51  ->  1536 kbit/s, QP 22-40
+ #  - tracking / highlight (detection boxes in the video) come from camera.conf.
++#  - pan/tilt end-stop calibration: the vendor app runs it at each of its starts unless
++#    /tmp/booted exists then (its main(): access("/tmp/booted"); it would create the file
++#    itself, through the removed cmd_exe). onvifd calibrates once per boot instead
++#    (camera.conf ptz_calibrate=auto, the default); ptz_calibrate=app gives it back to the app.
++#    Only an onvifd that calibrates gets the job - it names its state file /tmp/cctv_ptz_cal;
++#    with an older one (v0.7) the app keeps calibrating, as before.
+ CONF=/mnt/persist/cctv/camera.conf
+ APPCFG=/mnt/config/swann_config.dat
+ 
+@@ -40,6 +46,11 @@
+       fi
+     done
+     sed -i 's/"Live Video Quality":[0-9]/"Live Video Quality":2/' $APPCFG 2>/dev/null
++    pc=$(sed -n 's/^ptz_calibrate=\([a-z]*\)$/\1/p' "$CONF" 2>/dev/null | sed -n '$p')
++    if [ "$pc" = app ]; then :
++    elif grep -q cctv_ptz_cal /usr/sbin/onvifd 2>/dev/null; then echo 123 > /tmp/booted
++    else pc="app (this onvifd does not calibrate)"
++    fi
+     tr=$(conf_get tracking)
+     hl=$(conf_get highlight)
+     [ -n "$tr" ] && sed -i "s/\"Motion Tracking\":[0-9]/\"Motion Tracking\":$tr/" $APPCFG
+@@ -48,7 +59,7 @@
+     # onvifd only stores letters, digits, space and . - _ : # ( ) here, so it is sed/JSON safe.
+     lb=$(sed -n 's/^label=\([A-Za-z0-9 ._:#()-]*\)$/\1/p' "$CONF" 2>/dev/null | sed -n '$p')
+     [ -n "$lb" ] && sed -i "s/\"Name\":\"[^\"]*\"/\"Name\":\"$lb\"/" $APPCFG
+-    echo "[sd] tuning applied (tracking=${tr:-default} highlight=${hl:-default})"
++    echo "[sd] tuning applied (tracking=${tr:-default} highlight=${hl:-default} ptz_calibrate=${pc:-auto})"
+     ;;
+ esac
+ exit 0

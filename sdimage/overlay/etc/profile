@@ -1,0 +1,9 @@
+# cctv-sd: login shells (SSH maintenance login, serial maintenance shell). BusyBox ash.
+# Replaces the vendor profile (its PATH had /root, /mnt/app and the erased /mnt/swann/bin).
+# The image is read-only: settings live in /mnt/persist/cctv, logs in /var/log/*/current.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=/root
+umask 022
+case "$-" in
+  *i*) PS1='\u@\h:\w\$ ' ;;
+esac

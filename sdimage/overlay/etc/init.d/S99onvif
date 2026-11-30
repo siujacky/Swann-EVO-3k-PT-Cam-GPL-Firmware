@@ -1,0 +1,19 @@
+#!/bin/sh
+# cctv-sd: onvifd - ONVIF device/media/PTZ/events + web page on :80,
+# WS-Discovery on UDP 3702, SNTP from the LAN router. Respawned if it ever exits;
+# log size-limited by svlogd (/var/log/onvifd/current).
+
+case "$1" in
+  start)
+    mkdir -p /var/log/onvifd
+    printf 's30000\nn1\n' > /var/log/onvifd/config
+    (
+      while true; do
+        /usr/sbin/onvifd 80 2>&1 | svlogd -tt /var/log/onvifd
+        sleep 2
+      done
+    ) &
+    echo "[sd] onvifd started (http :80)"
+    ;;
+esac
+exit 0

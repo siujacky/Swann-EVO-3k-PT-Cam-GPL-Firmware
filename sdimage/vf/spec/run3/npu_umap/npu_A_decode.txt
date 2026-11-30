@@ -1,0 +1,12 @@
+validity: a cls tensor (2 channels + 2 padding bytes per cell) is taken as intact only if its
+padding bytes hold one constant value; box tensors have no padding and cannot be self-checked
+  hw96  box 20x11 seg 4: row-period corr 0.992
+  hw99  cls 20x11 seg 5: row-period corr 0.616 padding values [0, 1, 3, 4, 5, 6] -> OVERWRITTEN
+  hw102 box 40x22 seg 3: row-period corr 0.980
+  hw105 cls 40x22 seg 6: row-period corr 0.725 padding values [0, 1, 2, 3, 4, 5] -> OVERWRITTEN
+  hw108 box 80x44 seg 2: row-period corr 0.908
+  hw111 cls 80x44 seg 7: row-period corr -0.024 padding values [0, 1, 2, 3, 4, 5] -> OVERWRITTEN
+stride 32 grid 20x11: cls q >= 249  (max score of this head 0.877)  -> skipped (cls overwritten; --force to decode)
+stride 16 grid 40x22: cls q >= 252  (max score of this head 0.752)  -> skipped (cls overwritten; --force to decode)
+stride  8 grid 80x44: cls q >= 251  (max score of this head 0.500)  -> skipped (cls overwritten; --force to decode)
+candidates 0, after NMS 0 (conf 0.25, iou 0.45)

@@ -1,0 +1,9 @@
+open /dev/sys flags=O_RDWR mode=0 = /dev/sys#1
+ioctl /dev/sys#1 cmd=0xc00c5915(RW,'Y',0x15,12) in=09000000.3c000000.00000000 = 0 out=09000000.3c000000.00000000
+ioctl /dev/sys#1 cmd=0xc00c5915(RW,'Y',0x15,12) in=09000000.3d000000.00366e01 = 0 out=09000000.3d000000.00366e01
+ioctl /dev/sys#1 cmd=0xc00c5915(RW,'Y',0x15,12) in=09000000.3c000000.01000000 = 0 out=09000000.3c000000.01000000
+ioctl /dev/sys#1 cmd=0xc00c5915(RW,'Y',0x15,12) in=3f000000.79000000.01000000 = 1
+exit 0
+node /dev/sys holds 0 bytes sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+node /dev/i2c-0 holds 0 bytes sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+stdout enable_sensor: 0x1\n

@@ -1,0 +1,54 @@
+switch,event,t_trace_s,detail
+0,trace main: /dev/stepper0 read 706f733a20302c207374617475733a2069646c652c206c696d6974733a205,35.8935,dur 13.61 ms
+0,trace main: /dev/stepper0 read 706f733a20302c207374617475733a2069646c652c206c696d6974733a205,35.9072,dur 12.41 ms
+0,log: 2026-11-29 08:14:44] [INFO] EVENT - IrLedOp,35.9195,
+0,log: 2026-11-29 08:14:44] [INFO] Set to DAY mode,35.9195,
+0,trace main: /dev/stepper0 write 362030 -> 3,35.9199,dur 13.71 ms
+0,trace main: fopen(/mnt/data/PQBin_day_mis4001_60HZ.bin) -> fd 49,35.9338,
+0,"trace main: /dev/sys _IOR('Y',0x0e,4) 0x8004590e in=ffffffff out=01000000 -> 0",35.9346,dur 0.05 ms
+0,log: 2026-11-29 08:14:44] [NOTICE] Load 60 HZ IQ,35.9352,
+0,log: 2026-11-29 08:14:44] [WARNING] Import PQ Bin file: /mnt/data/PQBin_day_mis4001_6,35.9353,
+0,log: 2026-11-29 08:14:44] [PRINT] isp[0].length=111304,35.9353,
+0,log: 2026-11-29 08:14:44] [PRINT] isp[1].length=1120,35.9353,
+0,log: 2026-11-29 08:14:44] [PRINT] isp[2].length=7280,35.9353,
+0,log: 2026-11-29 08:14:44] [PRINT] isp[3].length=0,35.9353,
+0,log: 2026-11-29 08:14:44] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import isp succes,35.9353,
+0,log: 2026-11-29 08:14:44] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import awb succes,35.9353,
+0,log: 2026-11-29 08:14:44] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import ae success,35.9353,
+0,log: 2026-11-29 08:14:44] [PRINT] Import ISP total len: 119852,35.9353,
+0,first [DN] tick after,35.9362,state DAY luma 53
+1,deciding [DN] tick (printed),233.0944,state DAY day_cnt 0 night_cnt 0
+1,tracer IRCTL set,233.1122,mode 0->2
+1,log: 2026-11-29 08:18:01] [INFO] EVENT - IrLedOp,233.1939,
+1,log: 2026-11-29 08:18:01] [INFO] Set to NIGHT mode,233.1940,
+1,trace main: /dev/stepper0 write 362031 -> 3,233.1943,dur 13.50 ms
+1,trace main: fopen(/mnt/data/PQBin_night_mis4001_60HZ.bin) -> fd 58,233.2080,
+1,log: 2026-11-29 08:18:01] [NOTICE] Load 60 HZ IQ,233.2085,
+1,log: 2026-11-29 08:18:01] [WARNING] Import PQ Bin file: /mnt/data/PQBin_night_mis4001,233.2085,
+1,"trace main: /dev/sys _IOR('Y',0x0e,4) 0x8004590e in=ffffffff out=01000000 -> 0",233.2262,dur 2.33 ms
+1,log: 2026-11-29 08:18:01] [PRINT] isp[0].length=111304,233.2283,
+1,log: 2026-11-29 08:18:01] [PRINT] isp[1].length=1120,233.2286,
+1,log: 2026-11-29 08:18:01] [PRINT] isp[2].length=7280,233.2288,
+1,log: 2026-11-29 08:18:01] [PRINT] isp[3].length=0,233.2289,
+1,log: 2026-11-29 08:18:01] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import isp succes,233.2297,
+1,log: 2026-11-29 08:18:01] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import awb succes,233.2299,
+1,log: 2026-11-29 08:18:01] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import ae success,233.2301,
+1,log: 2026-11-29 08:18:01] [PRINT] Import ISP total len: 119852,233.2303,
+2,tracer IRCTL set,356.1995,mode 2->0
+2,deciding [DN] tick (printed),360.1949,state NIGHT day_cnt 39 night_cnt 0
+2,log: 2026-11-29 08:20:08] [INFO] EVENT - IrLedOp,360.1950,
+2,log: 2026-11-29 08:20:08] [INFO] Set to DAY mode,360.1950,
+2,trace main: /dev/stepper0 write 362030 -> 3,360.1953,dur 12.33 ms
+2,log: 2026-11-29 08:20:08] [NOTICE] Load 60 HZ IQ,360.2079,
+2,trace main: fopen(/mnt/data/PQBin_day_mis4001_60HZ.bin) -> fd 58,360.2079,
+2,log: 2026-11-29 08:20:08] [WARNING] Import PQ Bin file: /mnt/data/PQBin_day_mis4001_6,360.2080,
+2,log: 2026-11-29 08:20:08] [PRINT] isp[0].length=111304,360.2086,
+2,log: 2026-11-29 08:20:08] [PRINT] isp[1].length=1120,360.2088,
+2,"trace main: /dev/sys _IOR('Y',0x0e,4) 0x8004590e in=ffffffff out=01000000 -> 0",360.2088,dur 0.06 ms
+2,log: 2026-11-29 08:20:08] [PRINT] isp[2].length=7280,360.2090,
+2,log: 2026-11-29 08:20:08] [PRINT] isp[3].length=0,360.2092,
+2,log: 2026-11-29 08:20:08] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import isp succes,360.2103,
+2,log: 2026-11-29 08:20:08] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import awb succes,360.2105,
+2,log: 2026-11-29 08:20:08] [PRINT] [ISP]isp_vreg_import[492]: ISP[1] import ae success,360.2107,
+2,log: 2026-11-29 08:20:08] [PRINT] Import ISP total len: 119852,360.2110,
+2,first [DN] tick after,360.2939,state DAY luma 12

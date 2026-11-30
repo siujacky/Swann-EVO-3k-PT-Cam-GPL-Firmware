@@ -1,0 +1,92 @@
+--- a/tools/sd_boot.py
++++ b/tools/sd_boot.py
+@@ -162,9 +162,11 @@
+                   "3968K(app)ro,1536K(swann)ro,5M(data)ro,384K(config)")   # config stays writable
+ 
+ 
+-def cmd_stage(s, url, md5):
++def cmd_stage(s, url, md5, name="rootfs.sq"):
+     """On a maintenance-booted system: wait for Wi-Fi, then put `url` onto SD p1 as
+-    rootfs.sq (remount rw, wget, md5 check, remount ro)."""
++    `name` (default rootfs.sq; remount rw, wget, md5 check, remount ro)."""
++    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
++        sys.exit(f"stage: bad file name {name!r}")
+     activate_console(s)
+     for _ in range(60):                               # up to ~3 min for Wi-Fi + DHCP
+         if re.search(r"inet addr:\d+", sh_exec(s, "ifconfig wlan0")):
+@@ -173,12 +175,12 @@
+     else:
+         sys.exit("STOP: no Wi-Fi IP on the maintenance-booted system")
+     sh_exec(s, "mount -o remount,rw /run/sdboot")
+-    sh_exec(s, f"wget -q -O /run/sdboot/rootfs.new {url} && mv /run/sdboot/rootfs.new /run/sdboot/rootfs.sq; sync", 120)
+-    got = sh_exec(s, "md5sum /run/sdboot/rootfs.sq")
++    sh_exec(s, f"wget -q -O /run/sdboot/{name}.new {url} && mv /run/sdboot/{name}.new /run/sdboot/{name}; sync", 120)
++    got = sh_exec(s, f"md5sum /run/sdboot/{name}")
+     sh_exec(s, "mount -o remount,ro /run/sdboot")
+     if md5 not in got:
+-        sys.exit(f"STOP: rootfs.sq on the SD card has the wrong md5:\n{got}")
+-    print(f"staged on SD p1: rootfs.sq  md5 {md5} verified")
++        sys.exit(f"STOP: {name} on the SD card has the wrong md5:\n{got}")
++    print(f"staged on SD p1: {name}  md5 {md5} verified")
+ 
+ 
+ def cmd_maintboot(s, secs):
+@@ -190,13 +192,31 @@
+     record_console(s, "run bootcmd", secs)
+ 
+ 
+-def cmd_testboot(s, secs, from_sd=False):
++def check_initrd(s, what):
++    """The squashfs in RAM at bootarg_initrd_addr must fit the 2 MiB initrd window. The kernel is
++    told 2 MiB: a bigger image (app.sq / data.sq, e.g. left there by `push`) fails to mount and
++    the kernel panics - and a test boot has no watchdog armed, so the camera would hang until it
++    is power-cycled. Reads the squashfs superblock: magic "hsqs", bytes_used (offset 40)."""
++    out = step(s, "md.l ${bootarg_initrd_addr} 0xc", r":")
++    words = []
++    for m in re.finditer(r"^[0-9a-f]{8}:((?: [0-9a-f]{8}){1,4})", out, re.M):
++        words += m.group(1).split()
++    used = int(words[10], 16) | int(words[11], 16) << 32 if len(words) >= 12 else -1
++    if not words or words[0] != "73717368" or not 1_000_000 < used <= 0x200000:
++        sys.exit(f"STOP: {what} in RAM is not a rootfs squashfs that fits the 2 MiB initrd window "
++                 f"(bytes_used {used}) - nothing booted; app.sq / data.sq go to flashpart only")
++    print(f"{what}: squashfs, {used} bytes used - fits the 2 MiB initrd window")
++
++
++def cmd_testboot(s, secs, from_sd=False, name="rootfs.sq"):
+     """Boot the rootfs in RAM (left by `push`, or loaded now from SD p1 with --from-sd):
+-    kernel from flash, RAM-only env, maintenance console on, flash read-only except config."""
++    kernel from flash, RAM-only env, maintenance console on, flash read-only except config.
++    Refuses anything that does not fit the 2 MiB initrd window (check_initrd)."""
+     resync(s)
+     if from_sd:
+         step(s, "mmc rescan", r"")
+-        print(step(s, "fatload mmc 0:1 ${bootarg_initrd_addr} rootfs.sq", r"\d+ bytes read", 120).strip().splitlines()[-2])
++        print(step(s, f"fatload mmc 0:1 ${{bootarg_initrd_addr}} {name}", r"\d+ bytes read", 120).strip().splitlines()[-2])
++    check_initrd(s, name if from_sd else "the image left by push")
+     step(s, "setenv bootarg_console ttyAMA0,115200", r"")
+     step(s, f"setenv bootarg_mtdparts '{MTDPARTS_FINAL}'", r"")
+     step(s, "setenv silent_linux no", r"")
+@@ -504,7 +524,8 @@
+     ap.add_argument("--md5", help="stage: expected md5 of the image")
+     ap.add_argument("--from-sd", action="store_true", help="testboot: fatload rootfs.sq from SD p1 first")
+     ap.add_argument("--file", help="push: local file to send")
+-    ap.add_argument("--name", help="push: file name on SD p1")
++    ap.add_argument("--name", help="push/stage: file name on SD p1; testboot --from-sd, flash: the file "
++                                   "to load from SD p1 (default rootfs.sq)")
+     ap.add_argument("--wifi-file", default=r"C:\cctv-1\wifi.txt")
+     ap.add_argument("--cmds-file", help="sh: read commands from this file, one per line")
+     ap.add_argument("--persist", action="store_true",
+@@ -533,11 +554,11 @@
+         elif a.action == "push":
+             cmd_push(s, a.file, a.name)
+         elif a.action == "testboot":
+-            cmd_testboot(s, a.secs, a.from_sd)
++            cmd_testboot(s, a.secs, a.from_sd, a.name or "rootfs.sq")
+         elif a.action == "maintboot":
+             cmd_maintboot(s, a.secs)
+         elif a.action == "stage":
+-            cmd_stage(s, a.url, a.md5)
++            cmd_stage(s, a.url, a.md5, a.name or "rootfs.sq")
+         elif a.action == "flash":
+             cmd_flash(s, a.name or "rootfs.sq")
+         elif a.action == "flashpart":

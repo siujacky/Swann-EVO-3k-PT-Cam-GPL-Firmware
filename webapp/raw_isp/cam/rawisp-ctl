@@ -1,0 +1,141 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# rawisp-ctl: Hardware-exclusive 1-click controller for zero-ISP Bayer RAW streaming (port 9000).
+# Stops vf-capture / vendor app and verifies /dev/vi is completely free BEFORE starting cam-rawcap;
+# stopping cam-rawcap restarts normal video streaming automatically without rebooting.
+BIN=/usr/libexec/cctv/cam-rawcap
+REGS=/usr/share/vf/mis4001_2304x1728_20fps.regs
+PIDF=/run/cam-rawcap.pid
+TOKF=/run/cam-rawcap.token
+LOGF=/var/log/cam-rawcap.log
+PORT=9000
+
+is_running() {
+  [ -f "$PIDF" ] || return 1
+  p=$(cat "$PIDF" 2>/dev/null)
+  [ -n "$p" ] && kill -0 "$p" 2>/dev/null
+}
+
+print_status() {
+  avail=false; [ -x "$BIN" ] && avail=true
+  if is_running; then
+    tok=$(cat "$TOKF" 2>/dev/null | tr -cd 'a-fA-F0-9')
+    printf '{"ok":true,"available":%s,"active":true,"port":%d,"token":"%s"}\n' "$avail" "$PORT" "$tok"
+  else
+    rm -f "$PIDF" "$TOKF"
+    printf '{"ok":true,"available":%s,"active":false,"port":%d,"token":""}\n' "$avail" "$PORT"
+  fi
+}
+
+stop_vendor_loop() {
+  # Stop S99camera / S99camera.v08 respawn loop BEFORE killing swann_2505ac so it cannot restart on top of /dev/vi
+  for p in /proc/[0-9]*; do
+    pid=${p#/proc/}
+    [ "$pid" = "$$" ] && continue
+    [ -r "$p/cmdline" ] || continue
+    cmd=$(tr '\000' ' ' < "$p/cmdline" 2>/dev/null)
+    case "$cmd" in
+      *S99camera*) kill "$pid" 2>/dev/null || true ;;
+    esac
+  done
+  killall swann_2505ac 2>/dev/null || true
+}
+
+media_busy() {
+  pidof vf-capture >/dev/null 2>&1 && return 0
+  pidof swann_2505ac >/dev/null 2>&1 && return 0
+  for p in /proc/[0-9]*; do
+    pid=${p#/proc/}
+    [ "$pid" = "$$" ] && continue
+    [ -r "$p/cmdline" ] || continue
+    cmd=$(tr '\000' ' ' < "$p/cmdline" 2>/dev/null)
+    case "$cmd" in
+      *S99camera*) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+resume_normal_media() {
+  if [ -x /etc/init.d/S99vf ] && grep -q '^vf ' /run/vf/media.mode 2>/dev/null; then
+    /etc/init.d/S99vf start </dev/null >/dev/null 2>&1
+  elif [ -x /etc/init.d/S99camera ]; then
+    /etc/init.d/S99camera start </dev/null >/dev/null 2>&1
+  fi
+}
+
+do_start() {
+  if [ ! -x "$BIN" ]; then
+    printf '{"ok":false,"error":"cam-rawcap binary not installed"}\n'
+    exit 1
+  fi
+  if is_running; then
+    print_status
+    exit 0
+  fi
+
+  # 1. Stop normal video stack and verify /dev/vi has ZERO active consumers before opening VI OFFLINE!
+  [ -x /etc/init.d/S99vf ] && /etc/init.d/S99vf stop >/dev/null 2>&1
+  stop_vendor_loop
+  killall vf-capture 2>/dev/null || true
+
+  i=0
+  while [ $i -lt 25 ]; do
+    if ! media_busy; then
+      break
+    fi
+    [ $i -eq 8 ] && { stop_vendor_loop; killall -9 vf-capture swann_2505ac 2>/dev/null || true; }
+    sleep 1
+    i=$((i + 1))
+  done
+  if media_busy; then
+    printf '{"ok":false,"error":"video daemon did not release /dev/vi in time"}\n'
+    exit 1
+  fi
+
+  # 2. Generate a fresh per-session 32-hex auth token (mode 0600)
+  umask 077
+  tok=$(tr -d '-' < /proc/sys/kernel/random/uuid 2>/dev/null)
+  [ -n "$tok" ] || tok="raw$(date +%s)$$"
+  printf '%s\n' "$tok" > "$TOKF"
+  chmod 600 "$TOKF"
+
+  # 3. Start cam-rawcap on port 9000 with auth-file
+  args="--bind 0.0.0.0 --listen $PORT --auth-file $TOKF"
+  [ -f "$REGS" ] && args="$args --regs $REGS"
+  "$BIN" $args >> "$LOGF" 2>&1 </dev/null &
+  p=$!
+  echo "$p" > "$PIDF"
+  sleep 1
+  if ! kill -0 "$p" 2>/dev/null; then
+    rm -f "$PIDF" "$TOKF"
+    resume_normal_media
+    printf '{"ok":false,"error":"cam-rawcap exited immediately (check /var/log/cam-rawcap.log)"}\n'
+    exit 1
+  fi
+  print_status
+}
+
+do_stop() {
+  if [ -f "$PIDF" ]; then
+    p=$(cat "$PIDF" 2>/dev/null)
+    if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then
+      kill "$p" 2>/dev/null
+      i=0
+      while [ $i -lt 10 ] && kill -0 "$p" 2>/dev/null; do sleep 1; i=$((i + 1)); done
+      kill -9 "$p" 2>/dev/null || true
+    fi
+  fi
+  rm -f "$PIDF" "$TOKF"
+  # Resume normal video stack automatically (close pipe fds so HTTP caller returns immediately)
+  resume_normal_media
+  print_status
+}
+
+case "$1" in
+  status) print_status ;;
+  start)  do_start ;;
+  stop)   do_stop ;;
+  *) printf '{"ok":false,"error":"usage: rawisp-ctl status|start|stop"}\n'; exit 2 ;;
+esac
+exit 0

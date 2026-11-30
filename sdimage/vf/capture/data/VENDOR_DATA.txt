@@ -1,0 +1,19 @@
+VENDOR DATA - not cctv-sd's own work.
+The three .bin files here are ISP images the stock camera app swann_2505ac wrote for the xmedia
+kernel (xm_isp.ko) on this camera (MIS4001 2304x1728 @ 20 fps), recorded byte for byte with
+sdimage/mmzdump in the run3-lit session (2026-11-29, sdimage/xmtrace/captures/run3-lit), taken
+from sdimage/vf/spec/run3/isp/replay/ by capture/tools/gen_be_base.py. Like
+mis4001_2304x1728_20fps.regs (the recorded sensor table) they are vendor-derived data, shipped
+for the vendor-free stack's isp.be=vendor mode; vf-capture refuses them unless size and sha256
+are exactly these. Do not edit.
+
+be_day_mis4001_2304x1728.bin    9216 bytes  sha256 8689060002194ef5ed1e6b3379a572c65d5f271764be50ef6243e372ce2e8b82  (replay/be_day_base.bin, run3 sample A2s1)
+be_night_mis4001_2304x1728.bin    9216 bytes  sha256 14769e266f8b7d43171dfc56ddad59c4edbbdce13aafd334badc309529db7a94  (replay/be_night_base.bin, run3 sample B2s1)
+fe_mis4001.bin     256 bytes  sha256 db542a79e343d46225c30193e42aac3a490b400790f9bf45d03679eda7f701b4  (replay/fe_day.bin, run3 sample A2s1)
+
+be_day:   lit day, 2245 lines, again 2.5625x, ISP gain 1.0, ISO 256, WB 7472/8528 (4277 K), CCM on,
+          chroma 100/100, day gamma, DRC identity
+be_night: forced night with lamp + IR, 749 lines, again 1.0, ISP gain 4160, ISO 101, WB 4864/9168,
+          CCM off, chroma 0/0 (the vendor's grey night), night gamma, DRC shadow lift
+fe:       the FE slot (frame number at +0x08, 20 / HTS 3013 / VTS 2250)
+All sync update flags are 0; day and night differ in 221 words (RUN3_ISP.md 4.3).

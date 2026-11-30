@@ -1,0 +1,36 @@
+[npu] row-period peaks (lag: corr), a real HWC tensor peaks at its row length
+   layer110 80x32 @0x0      2528:0.866 2556:-0.222 2560:0.899 2564:-0.216 2592:0.865
+   layer108 80x4 @0x20000   288:0.470 316:0.867 320:0.908 324:0.875 352:0.524
+   layer106 80x16 @0x23700  1248:0.501 1276:0.011 1280:0.590 1284:0.019 1312:0.482
+   copy 641x4 @0x29F0C      2532:0.991 2560:0.993 2564:1.000 2568:0.993 2596:0.992
+[npu] segments 21-31: 0x55 share 0.685, histogram of every segment equal to seg 21 within 8.3 %
+[npu] copy row 352 non-zero bytes: 0; pad column 640 of rows 67/205/340: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
+[npu] copy rows 340-351, R-B by column band: [(0, -10.3), (200, 24.8), (380, 6.4), (470, 62.6), (560, 44.4)]
+[npu] box s8 distances (grid units): min [0.43 0.28 0.43 0.5 ] max [ 8.22 12.62  8.72 11.55]
+   head gx62-74 gy36-43     dl/dx +0.08 dr/dx +0.11 dt/dy +0.04 db/dy -0.30 (object: +1 -1 +1 -1)
+   wall gx66-72 gy20-28     dl/dx -0.21 dr/dx -0.11 dt/dy -0.08 db/dy -0.34 (object: +1 -1 +1 -1)
+   ceiling gx10-40 gy10-30  dl/dx -0.06 dr/dx -0.05 dt/dy -0.07 db/dy -0.10 (object: +1 -1 +1 -1)
+[frame] A_litday skin: even chroma byte 119.3 odd 149.7; RGBX bytes 0..2 [126.5  85.3  82.9]
+[frame] C_auto_after_night skin: even chroma byte 113.3 odd 149.1; RGBX bytes 0..2 [126.2  86.6  70.4]
+[frame] night: 47 rows bit-exact R=G=B=Y (rows 0-46, block [np.int64(3)])
+[fov] A_litday full 0.997 centre-16:9-crop 0.958 vflip 0.732 hmirror -0.460
+[fov] B_night_lit full 0.597 centre-16:9-crop 0.536 vflip 0.338 hmirror -0.049
+[fov] C_auto_after_night full 0.997 centre-16:9-crop 0.955 vflip 0.792 hmirror -0.411
+[be] isp_A1_litday.mmz               s0 WB text r,gr,gb,b [7472, 4096, 4096, 8528] BE [4096, 7472, 4096, 8528] | CCM text [580, -89, -235, -150, 390, 16, 6, -449, 699] BE(2/3 swapped back) [580, -89, -235, -150, 390, 16, 6, -449, 699] slots equal
+[be] isp_A1_litday.mmz               s1 WB text r,gr,gb,b [7472, 4096, 4096, 8528] BE [4096, 7472, 4096, 8528] | CCM text [580, -89, -235, -150, 390, 16, 6, -449, 699] BE(2/3 swapped back) [580, -89, -235, -150, 390, 16, 6, -449, 699] slots equal
+[be] isp_A1_litday.mmz               s2 WB text r,gr,gb,b [7472, 4096, 4096, 8528] BE [4096, 7472, 4096, 8528] | CCM text [580, -89, -235, -150, 390, 16, 6, -449, 699] BE(2/3 swapped back) [580, -89, -235, -150, 390, 16, 6, -449, 699] slots equal
+[be] isp_A2_litday.mmz               s0 WB text r,gr,gb,b [7472, 4096, 4096, 8528] BE [4096, 7472, 4096, 8528] | CCM text [580, -89, -235, -150, 390, 16, 6, -449, 699] BE(2/3 swapped back) [580, -89, -235, -150, 390, 16, 6, -449, 699] slots equal
+[be] isp_A2_litday.mmz               s1 WB text r,gr,gb,b [7472, 4096, 4096, 8528] BE [4096, 7472, 4096, 8528] | CCM text [580, -89, -235, -150, 390, 16, 6, -449, 699] BE(2/3 swapped back) [580, -89, -235, -150, 390, 16, 6, -449, 699] slots equal
+[be] isp_A2_litday.mmz               s2 WB text r,gr,gb,b [7472, 4096, 4096, 8528] BE [4096, 7472, 4096, 8528] | CCM text [580, -89, -235, -150, 390, 16, 6, -449, 699] BE(2/3 swapped back) [580, -89, -235, -150, 390, 16, 6, -449, 699] slots equal
+[be] isp_B1_night_lit.mmz            s0 WB text r,gr,gb,b [5440, 4096, 4096, 10448] BE [4096, 5424, 4096, 10064] | CCM text [385, -108, -21, -126, 333, 49, -39, -402, 697] BE(2/3 swapped back) [576, -90, -230, -151, 393, 14, 7, -453, 702] slots equal
+[be] isp_B1_night_lit.mmz            s1 WB text r,gr,gb,b [5440, 4096, 4096, 10448] BE [4096, 5232, 4096, 10352] | CCM text [385, -108, -21, -126, 333, 49, -39, -402, 697] BE(2/3 swapped back) [576, -90, -230, -151, 393, 14, 7, -453, 702] slots differ
+[be] isp_B1_night_lit.mmz            s2 WB text r,gr,gb,b [5136, 4096, 4096, 10592] BE [4096, 5072, 4096, 10752] | CCM text [385, -108, -21, -126, 333, 49, -39, -402, 697] BE(2/3 swapped back) [576, -90, -230, -151, 393, 14, 7, -453, 702] slots differ
+[be] isp_B2_night_lit.mmz            s0 WB text r,gr,gb,b [4864, 4096, 4096, 9168] BE [4096, 4864, 4096, 9168] | CCM text [385, -108, -21, -126, 333, 49, -39, -402, 697] BE(2/3 swapped back) [576, -90, -230, -151, 393, 14, 7, -453, 702] slots equal
+[be] isp_B2_night_lit.mmz            s1 WB text r,gr,gb,b [4864, 4096, 4096, 9168] BE [4096, 4864, 4096, 9168] | CCM text [385, -108, -21, -126, 333, 49, -39, -402, 697] BE(2/3 swapped back) [576, -90, -230, -151, 393, 14, 7, -453, 702] slots equal
+[be] isp_B2_night_lit.mmz            s2 WB text r,gr,gb,b [4864, 4096, 4096, 9168] BE [4096, 4864, 4096, 9168] | CCM text [385, -108, -21, -126, 333, 49, -39, -402, 697] BE(2/3 swapped back) [576, -90, -230, -151, 393, 14, 7, -453, 702] slots equal
+[be] isp_C1_auto_after_night.mmz     s0 WB text r,gr,gb,b [7408, 4096, 4096, 8576] BE [4096, 7504, 4096, 8416] | CCM text [583, -88, -239, -153, 392, 17, 8, -454, 702] BE(2/3 swapped back) [580, -88, -236, -152, 392, 16, 8, -454, 702] slots differ
+[be] isp_C1_auto_after_night.mmz     s1 WB text r,gr,gb,b [7424, 4096, 4096, 8576] BE [4096, 7424, 4096, 8576] | CCM text [583, -88, -239, -153, 392, 17, 8, -454, 702] BE(2/3 swapped back) [583, -88, -239, -153, 392, 17, 8, -454, 702] slots differ
+[be] isp_C1_auto_after_night.mmz     s2 WB text r,gr,gb,b [7424, 4096, 4096, 8576] BE [4096, 7424, 4096, 8576] | CCM text [583, -88, -239, -153, 392, 17, 8, -454, 702] BE(2/3 swapped back) [583, -88, -239, -153, 392, 17, 8, -454, 702] slots equal
+[be] isp_C2_auto_after_night.mmz     s0 WB text r,gr,gb,b [7408, 4096, 4096, 8592] BE [4096, 7408, 4096, 8592] | CCM text [584, -88, -240, -153, 392, 17, 8, -454, 702] BE(2/3 swapped back) [584, -88, -240, -153, 392, 17, 8, -454, 702] slots equal
+[be] isp_C2_auto_after_night.mmz     s1 WB text r,gr,gb,b [7408, 4096, 4096, 8592] BE [4096, 7408, 4096, 8592] | CCM text [584, -88, -240, -153, 392, 17, 8, -454, 702] BE(2/3 swapped back) [584, -88, -240, -153, 392, 17, 8, -454, 702] slots equal
+[be] isp_C2_auto_after_night.mmz     s2 WB text r,gr,gb,b [7408, 4096, 4096, 8592] BE [4096, 7408, 4096, 8592] | CCM text [584, -88, -240, -153, 392, 17, 8, -454, 702] BE(2/3 swapped back) [584, -88, -240, -153, 392, 17, 8, -454, 702] slots equal

@@ -1,0 +1,66 @@
+#!/bin/sh
+# cctv-sd vf test rootfs: vf-supervise <name> <program> [args...] - run one vf daemon, log through
+# svlogd (/var/log/vf-<name>/current) and restart it with a back-off that follows the daemon's exit
+# code (sdimage/vf/include/vf_common.h):
+#    0 stopped        restart after 1 s (it was not asked to stop)
+#   64 usage          not restarted (packaging bug)
+#   69 hardware       30 s
+#   73 rings          back-off (1 s doubling to 60 s; reset after a run of 60 s)
+#   75 restart        at once (a restart setting changed)
+#   78 data/config    300 s
+#   79 conflict       10 s (the vendor app or another instance owns the hardware)
+#   other / signal    back-off
+# SIGTERM to the supervisor: TERM to the daemon, wait for it (vf-capture tears the pipeline down),
+# then exit. pid files: /run/vf/super.<name>.pid (this shell), /run/vf/<name>.pid (the daemon).
+name=$1; shift
+[ -n "$name" ] && [ $# -gt 0 ] || { echo "usage: vf-supervise <name> <program> [args...]"; exit 64; }
+logd=/var/log/vf-$name
+pidf=/run/vf/$name.pid
+rcf=/run/vf/$name.rc
+mkdir -p /run/vf "$logd"
+[ -f "$logd/config" ] || printf 's65536\nn2\n' > "$logd/config"
+echo $$ > /run/vf/super.$name.pid
+stop=
+child=
+on_term() {
+  stop=1
+  [ -n "$child" ] && kill -TERM "$child" 2>/dev/null
+}
+trap on_term TERM INT
+backoff=1
+runs=0
+while [ -z "$stop" ]; do
+  t0=$(cut -d. -f1 /proc/uptime)
+  rm -f "$pidf" "$rcf"
+  ( "$@" 2>&1 & echo $! > "$pidf"; wait $!; echo $? > "$rcf" ) | svlogd -tt "$logd" &
+  pipe=$!
+  for i in 1 2 3 4 5 6 7 8 9 10; do [ -s "$pidf" ] && break; sleep 0.1; done
+  child=$(cat "$pidf" 2>/dev/null)
+  [ -n "$stop" ] && [ -n "$child" ] && kill -TERM "$child" 2>/dev/null
+  while kill -0 "$pipe" 2>/dev/null; do wait "$pipe"; done
+  child=
+  rc=$(cat "$rcf" 2>/dev/null); rc=${rc:-1}
+  runs=$((runs + 1))
+  [ -n "$stop" ] && break
+  ran=$(( $(cut -d. -f1 /proc/uptime) - t0 ))
+  [ "$ran" -ge 60 ] && backoff=1
+  case "$rc" in
+    0)  delay=1 ;;
+    64) echo "vf-supervise: $name: usage error (exit 64) - not restarted" | svlogd -tt "$logd"; break ;;
+    69) delay=30 ;;
+    75) delay=0 ;;
+    78) delay=300 ;;
+    79) delay=10 ;;
+    *)  delay=$backoff; backoff=$((backoff * 2)); [ "$backoff" -gt 60 ] && backoff=60 ;;
+  esac
+  echo "vf-supervise: $name exited with $rc after ${ran} s (run $runs) - restart in ${delay} s" | svlogd -tt "$logd"
+  if [ "$delay" -gt 0 ]; then
+    sleep "$delay" &
+    child=$!
+    wait "$child"
+    kill "$child" 2>/dev/null
+    child=
+  fi
+done
+rm -f /run/vf/super.$name.pid "$pidf"
+exit 0

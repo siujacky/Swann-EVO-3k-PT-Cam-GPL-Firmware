@@ -1,0 +1,29 @@
+#!/bin/sh
+# cctv-sd vf test rootfs: S99camera = the media switch in front of v0.8's own S99camera, which is
+# kept unchanged at /usr/libexec/cctv/S99camera.v08 (build_vf_test.sh checks its SHA-256).
+#   vendor mode (the default): exactly v0.8's script runs (plus the marker /run/vf/vendor.lock,
+#                which makes vf-capture refuse to start next to the vendor app)
+#   vf mode (vf-media-mode): the vendor app is NOT started; S99vf starts the vendor-free stack
+#                (vf-guard may still start v0.8's script later in this boot when no video comes)
+case "$1" in
+  start)
+    mode=$(/usr/libexec/cctv/vf-media-mode decide)
+    case "$mode" in
+      vf*)
+        echo "[sd] media: vendor-free stack (${mode#vf }) - swann_2505ac is not started, S99vf runs vf-capture + vf-rtspd"
+        # /tmp/booted (S98tuning makes it when onvifd calibrates pan/tilt, ptz_calibrate=auto) also
+        # keeps a vendor app started by hand in this boot from calibrating over onvifd. With
+        # ptz_calibrate=app nobody calibrates in a vf boot: Calibrate Pan/Tilt on the web page does.
+        # /run/vf/booted.vf records that the file is ours (vf-guard removes both before it hands
+        # the boot to the vendor app, which then calibrates as in a v0.8 boot).
+        if [ ! -e /tmp/booted ]; then
+          echo 123 > /tmp/booted
+          mkdir -p /run/vf && : > /run/vf/booted.vf
+        fi
+        exit 0
+        ;;
+    esac
+    mkdir -p /run/vf && : > /run/vf/vendor.lock
+    ;;
+esac
+exec /usr/libexec/cctv/S99camera.v08 "$@"

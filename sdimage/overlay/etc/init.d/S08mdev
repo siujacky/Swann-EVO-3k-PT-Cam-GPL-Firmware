@@ -1,0 +1,16 @@
+#!/bin/sh
+# cctv-sd: populate /dev. /etc/mdev.conf is empty in this image, so the stock
+# SD-card handler (which re-partitions and formats cards) never runs.
+# /dev/pts (PTYs for SSH logins): S01udev mounts devpts before us; make
+# sure it is there in any case (mdev -s creates /dev/ptmx from /sys).
+
+case "$1" in
+  start)
+    mdev -s
+    if ! grep -q '^devpts /dev/pts devpts ' /proc/mounts; then
+      mkdir -p /dev/pts
+      mount -t devpts devpts /dev/pts || echo "[sd] devpts mount FAILED (no SSH terminals)"
+    fi
+    ;;
+esac
+exit 0

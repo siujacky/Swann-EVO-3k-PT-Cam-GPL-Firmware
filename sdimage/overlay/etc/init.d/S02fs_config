@@ -1,0 +1,36 @@
+#!/bin/sh
+# cctv-sd: config partition (mtd7, JFFS2).
+#  - mounted read-write at /mnt/persist; OUR files live only in /mnt/persist/cctv
+#    (wpa.conf, camera.conf). The vendor's own files there are never modified.
+#  - the vendor app gets a RAM copy of its files at /mnt/config, so it can change
+#    settings freely without writing flash (changes are dropped at power-off).
+
+start() {
+  mkdir -p /tmp/config
+  if mount -t jffs2 /dev/mtdblock7 /mnt/persist 2>/dev/null; then
+    echo "[sd] config partition mounted read-write"
+  elif mount -t jffs2 -o ro /dev/mtdblock7 /mnt/persist 2>/dev/null; then
+    echo "[sd] config partition mounted READ-ONLY - settings will not persist"
+  else
+    echo "[sd] config partition mount FAILED"
+  fi
+  mkdir -p /mnt/persist/cctv 2>/dev/null
+  for f in /mnt/persist/* /mnt/persist/.[!.]*; do
+    [ -e "$f" ] || continue
+    [ "$f" = /mnt/persist/cctv ] && continue
+    cp -a "$f" /tmp/config/
+  done
+  # The vendor app reboots the camera every night at 3:00 unless this file exists - via the
+  # removed cmd_exe, so the reboot would fail and leave the app stuck in a retry loop (no
+  # more detection events). RAM copy only; never create ap_factory_mode here.
+  touch /tmp/config/no_reboot
+  mount -o bind /tmp/config /mnt/config
+
+  touch /tmp/resolv.conf
+  touch /tmp/udhcpd.leases
+}
+
+case "$1" in
+  start) start ;;
+esac
+exit 0

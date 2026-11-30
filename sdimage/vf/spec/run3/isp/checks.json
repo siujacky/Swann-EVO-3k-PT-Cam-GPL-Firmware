@@ -1,0 +1,626 @@
+{
+ "checks": {
+  "be_2120_is_frame_plus1": {
+   "pass": 90,
+   "total": 90,
+   "detail": ""
+  },
+  "fe_08_is_newest_frame": {
+   "pass": 18,
+   "total": 18,
+   "detail": ""
+  },
+  "be_slots_are_5_consecutive_frames": {
+   "pass": 18,
+   "total": 18,
+   "detail": ""
+  },
+  "steady_slots_differ_only_at_1858_2120": {
+   "pass": 12,
+   "total": 12,
+   "detail": "A1, A2, B2, C2 x 3 samples"
+  },
+  "be_0574_08bf_zero": {
+   "pass": 90,
+   "total": 90,
+   "detail": ""
+  },
+  "be_232c_end_zero": {
+   "pass": 90,
+   "total": 90,
+   "detail": ""
+  },
+  "wb_gain_eq_text_DGN": {
+   "pass": 12,
+   "total": 12,
+   "detail": ""
+  },
+  "sync_isp_dgain_eq_text_DGN": {
+   "pass": 12,
+   "total": 12,
+   "detail": ""
+  },
+  "isp_dgain_eq_16x_AE_isp_dgain": {
+   "pass": 12,
+   "total": 12,
+   "detail": ""
+  },
+  "ccm_enable_eq_text_ccm_en": {
+   "pass": 18,
+   "total": 18,
+   "detail": "newest slot, all 18 samples"
+  },
+  "ccm_eq_2x_text_swapped_order": {
+   "pass": 9,
+   "total": 9,
+   "detail": "steady day samples (night text prints the manual CCM)"
+  },
+  "ccm_eq_2x_text_straight_order": {
+   "pass": 0,
+   "total": 9,
+   "detail": "expected 0: the straight order is wrong"
+  },
+  "ccm_rows_sum_512_swapped": {
+   "pass": 90,
+   "total": 90,
+   "detail": ""
+  },
+  "ccm_rows_sum_512_straight": {
+   "pass": 0,
+   "total": 90,
+   "detail": "expected 0"
+  },
+  "night_text_ccm_is_pqbin_manual_ccm": {
+   "pass": 6,
+   "total": 6,
+   "detail": "awb+0x2DC of the PQBin (ISP_NIGHT_SPEC 8.1)"
+  },
+  "csc_static_all_slots": {
+   "pass": 90,
+   "total": 90,
+   "detail": "csc [58 153 301 -87 -169 256 256 -215 -41]"
+  },
+  "elsc_coef_eq_text": {
+   "pass": 12,
+   "total": 12,
+   "detail": ""
+  },
+  "elsc_max_eq_text": {
+   "pass": 12,
+   "total": 12,
+   "detail": ""
+  },
+  "elsc_derived_formulas": {
+   "pass": 90,
+   "total": 90,
+   "detail": ""
+  },
+  "text_elsc_ct_eq_awb_co_temp": {
+   "pass": 18,
+   "total": 18,
+   "detail": ""
+  },
+  "chroma_pair_100_day_0_night": {
+   "pass": 18,
+   "total": 18,
+   "detail": "newest slot; day = sat_type 0"
+  },
+  "gamma_lut_eq_pqbin_day_every_4th_node": {
+   "pass": 60,
+   "total": 60,
+   "detail": "A and C slots"
+  },
+  "gamma_lut_eq_pqbin_night_every_4th_node": {
+   "pass": 30,
+   "total": 30,
+   "detail": "B slots"
+  },
+  "drc_curve_identity_in_day": {
+   "pass": 60,
+   "total": 60,
+   "detail": ""
+  },
+  "sync_hdr_valid1_bus0_dev0_delay3_num6": {
+   "pass": 90,
+   "total": 90,
+   "detail": ""
+  },
+  "sync_records_static_fields": {
+   "pass": 90,
+   "total": 90,
+   "detail": "delay 2, cfg_pos 0, dev 0x60, 2-byte address, 1-byte data, regs 3101 3100 4007 3102 401d 4003"
+  },
+  "int_time_us_eq_trunc_lines_x_22.222": {
+   "pass": 90,
+   "total": 90,
+   "detail": "+-1 us"
+  },
+  "again_eq_mis4001_table_of_code": {
+   "pass": 90,
+   "total": 90,
+   "detail": ""
+  },
+  "reg4007_rule": {
+   "pass": 90,
+   "total": 90,
+   "detail": ""
+  },
+  "reg401d_4003_rule": {
+   "pass": 90,
+   "total": 90,
+   "detail": ""
+  },
+  "update_flag_set_exactly_on_changed_records": {
+   "pass": 72,
+   "total": 72,
+   "detail": "slot pairs with a known previous frame"
+  },
+  "int_time_eq_text": {
+   "pass": 12,
+   "total": 12,
+   "detail": ""
+  },
+  "again_eq_text": {
+   "pass": 12,
+   "total": 12,
+   "detail": ""
+  },
+  "iso_eq_text": {
+   "pass": 12,
+   "total": 12,
+   "detail": ""
+  },
+  "gain_split_again_floor_table_ispdgain_floor": {
+   "pass": 13,
+   "total": 13,
+   "detail": "DERIVED rule, text values"
+  },
+  "iso_eq_floor_100_sysgain_1024": {
+   "pass": 13,
+   "total": 13,
+   "detail": ""
+  },
+  "ae_target_eq_round_interp_pqbin": {
+   "pass": 13,
+   "total": 13,
+   "detail": ""
+  },
+  "stat_rows8_cols12": {
+   "pass": 36,
+   "total": 36,
+   "detail": ""
+  },
+  "stat_zone_low_byte_zero": {
+   "pass": 36,
+   "total": 36,
+   "detail": ""
+  },
+  "stat_zone_c3_eq_c1": {
+   "pass": 36,
+   "total": 36,
+   "detail": ""
+  },
+  "stat_avg_eq_zone_mean": {
+   "pass": 36,
+   "total": 36,
+   "detail": ""
+  },
+  "stat_hist_total_eq_16xWxH": {
+   "pass": 34,
+   "total": 36,
+   "detail": "misses: C2s0/C2s1 half 0 (-21228/+484) while their 64-bin totals are exact: most likely copies torn by the kernel rewriting that half"
+  },
+  "stat_hist64_plus_17c0_eq_16xWxH": {
+   "pass": 31,
+   "total": 36,
+   "detail": "misses: the 5 B1 halves with a bin stuck at 16777215 (24-bit counter saturation)"
+  },
+  "stat_u64_at_0_is_zero": {
+   "pass": 36,
+   "total": 36,
+   "detail": "the spec's 'frame counter' is 0 in every half"
+  },
+  "dn_line_matches_one_stat_half": {
+   "pass": 12,
+   "total": 12,
+   "detail": "R/G/B_mean = groupA sums / first non-zero count of C, B, A (2 decimals)"
+  },
+  "dn_avg_luma_eq_floor_histmean16_div256": {
+   "pass": 12,
+   "total": 12,
+   "detail": ""
+  },
+  "dn_RG_BG_Ymean_from_groupA": {
+   "pass": 12,
+   "total": 12,
+   "detail": "Y_mean = (R+G+B)/3"
+  },
+  "ae_ori_avg_within_0.5pct_of_histmean16": {
+   "pass": 24,
+   "total": 24,
+   "detail": "text is up to 1.5 s older than the stats"
+  },
+  "night_nv12_all_chroma_128": {
+   "pass": 5,
+   "total": 5,
+   "detail": "frames_B: every U and V byte = 128"
+  },
+  "day_nv12_full_range": {
+   "pass": 10,
+   "total": 10,
+   "detail": "Y min < 16 and Y max = 255"
+  },
+  "frames_nv12_and_rgbx_order": {
+   "pass": 2,
+   "total": 2,
+   "detail": "mean abs error per channel (8 bit), best buffer: {\"A_litday\": {\"NV12+RGBX\": 0.76, \"NV21+BGRX\": 2.47, \"NV12+BGRX\": 9.3, \"NV21+RGBX\": 10.37}, \"C_auto_after_night\": {\"NV12+RGBX\": 0.46, \"NV21+BGRX\": 2.47, \"NV12+BGRX\": 10.27, \"NV21+RGBX\": 11.36}}"
+  },
+  "csc_model": {
+   "pass": 2,
+   "total": 2,
+   "detail": "{\"A_litday\": {\"a_first_triple_is_Y_R_G_B\": {\"zones\": 83, \"ratio_mean\": 1.2849, \"ratio_std\": 0.1961}, \"b_first_triple_is_Y_B_R_G\": {\"zones\": 83, \"ratio_mean\": 1.1036, \"ratio_std\": 0.0429}}, \"C_auto_after_night\": {\"a_first_triple_is_Y_R_G_B\": {\"zones\": 84, \"ratio_mean\": 1.262, \"ratio_std\": 0.1668}, \"b_first_triple_is_Y_B_R_G\": {\"zones\": 84, \"ratio_mean\": 1.1064, \"ratio_std\": 0.041}}}"
+  },
+  "every_nonzero_byte_inside_a_mapped_field": {
+   "pass": 1,
+   "total": 1,
+   "detail": ""
+  },
+  "fe_identical_except_frame_number": {
+   "pass": 1,
+   "total": 1,
+   "detail": ""
+  },
+  "fe_stat_all_ff": {
+   "pass": 18,
+   "total": 18,
+   "detail": ""
+  }
+ },
+ "meta": {
+  "utc_offset_s (UTC seconds of day = uptime + offset)": [
+   51163.729,
+   51163.762
+  ],
+  "samples": {
+   "A1s0": {
+    "uptime_s": 161.782,
+    "local_time_CST": "08:15:25.528",
+    "newest_slot": 2,
+    "frame": 912
+   },
+   "A1s1": {
+    "uptime_s": 162.487,
+    "local_time_CST": "08:15:26.233",
+    "newest_slot": 1,
+    "frame": 926
+   },
+   "A1s2": {
+    "uptime_s": 163.193,
+    "local_time_CST": "08:15:26.939",
+    "newest_slot": 0,
+    "frame": 940
+   },
+   "A2s0": {
+    "uptime_s": 270.453,
+    "local_time_CST": "08:17:14.198",
+    "newest_slot": 3,
+    "frame": 3083
+   },
+   "A2s1": {
+    "uptime_s": 271.158,
+    "local_time_CST": "08:17:14.903",
+    "newest_slot": 2,
+    "frame": 3097
+   },
+   "A2s2": {
+    "uptime_s": 271.861,
+    "local_time_CST": "08:17:15.606",
+    "newest_slot": 1,
+    "frame": 3111
+   },
+   "B1s0": {
+    "uptime_s": 335.957,
+    "local_time_CST": "08:18:19.703",
+    "newest_slot": 3,
+    "frame": 4393
+   },
+   "B1s1": {
+    "uptime_s": 336.667,
+    "local_time_CST": "08:18:20.413",
+    "newest_slot": 2,
+    "frame": 4407
+   },
+   "B1s2": {
+    "uptime_s": 337.372,
+    "local_time_CST": "08:18:21.118",
+    "newest_slot": 1,
+    "frame": 4421
+   },
+   "B2s0": {
+    "uptime_s": 437.04,
+    "local_time_CST": "08:20:00.786",
+    "newest_slot": 3,
+    "frame": 6413
+   },
+   "B2s1": {
+    "uptime_s": 437.744,
+    "local_time_CST": "08:20:01.490",
+    "newest_slot": 2,
+    "frame": 6427
+   },
+   "B2s2": {
+    "uptime_s": 438.45,
+    "local_time_CST": "08:20:02.195",
+    "newest_slot": 1,
+    "frame": 6441
+   },
+   "C1s0": {
+    "uptime_s": 472.869,
+    "local_time_CST": "08:20:36.615",
+    "newest_slot": 4,
+    "frame": 7129
+   },
+   "C1s1": {
+    "uptime_s": 473.575,
+    "local_time_CST": "08:20:37.321",
+    "newest_slot": 3,
+    "frame": 7143
+   },
+   "C1s2": {
+    "uptime_s": 474.281,
+    "local_time_CST": "08:20:38.027",
+    "newest_slot": 2,
+    "frame": 7157
+   },
+   "C2s0": {
+    "uptime_s": 587.226,
+    "local_time_CST": "08:22:30.972",
+    "newest_slot": 4,
+    "frame": 9414
+   },
+   "C2s1": {
+    "uptime_s": 587.932,
+    "local_time_CST": "08:22:31.677",
+    "newest_slot": 3,
+    "frame": 9428
+   },
+   "C2s2": {
+    "uptime_s": 588.639,
+    "local_time_CST": "08:22:32.385",
+    "newest_slot": 3,
+    "frame": 9443
+   }
+  },
+  "ae_gain_split_rows [id, sys_gain, again, pred, isp_dgain, pred, iso, ae_target, pred]": [
+   [
+    "A1s0",
+    2626,
+    2624,
+    2624,
+    256,
+    256,
+    256,
+    14336,
+    14336
+   ],
+   [
+    "A1s1",
+    2626,
+    2624,
+    2624,
+    256,
+    256,
+    256,
+    14336,
+    14336
+   ],
+   [
+    "A1s2",
+    2626,
+    2624,
+    2624,
+    256,
+    256,
+    256,
+    14336,
+    14336
+   ],
+   [
+    "A2s0",
+    2626,
+    2624,
+    2624,
+    256,
+    256,
+    256,
+    14336,
+    14336
+   ],
+   [
+    "A2s1",
+    2626,
+    2624,
+    2624,
+    256,
+    256,
+    256,
+    14336,
+    14336
+   ],
+   [
+    "A2s2",
+    2626,
+    2624,
+    2624,
+    256,
+    256,
+    256,
+    14336,
+    14336
+   ],
+   [
+    "B2s0",
+    1040,
+    1024,
+    1024,
+    260,
+    260,
+    101,
+    5120,
+    5120
+   ],
+   [
+    "B2s1",
+    1040,
+    1024,
+    1024,
+    260,
+    260,
+    101,
+    5120,
+    5120
+   ],
+   [
+    "B2s2",
+    1040,
+    1024,
+    1024,
+    260,
+    260,
+    101,
+    5120,
+    5120
+   ],
+   [
+    "C2s0",
+    2513,
+    2496,
+    2496,
+    257,
+    257,
+    245,
+    14336,
+    14336
+   ],
+   [
+    "C2s1",
+    2513,
+    2496,
+    2496,
+    257,
+    257,
+    245,
+    14336,
+    14336
+   ],
+   [
+    "C2s2",
+    2513,
+    2496,
+    2496,
+    257,
+    257,
+    245,
+    14336,
+    14336
+   ],
+   [
+    "B1s2",
+    1026,
+    1024,
+    1024,
+    256,
+    256,
+    100,
+    5120,
+    5120
+   ]
+  ],
+  "dn_matches": {
+   "A1s0 half 1": {
+    "utc": "14:15:25.458",
+    "avg_luma": 55,
+    "RG": 0.58,
+    "BG": 0.49,
+    "state": "DAY"
+   },
+   "A1s1 half 1": {
+    "utc": "14:15:26.159",
+    "avg_luma": 55,
+    "RG": 0.58,
+    "BG": 0.49,
+    "state": "DAY"
+   },
+   "A1s2 half 1": {
+    "utc": "14:15:26.857",
+    "avg_luma": 55,
+    "RG": 0.58,
+    "BG": 0.49,
+    "state": "DAY"
+   },
+   "A2s0 half 1": {
+    "utc": "14:17:14.158",
+    "avg_luma": 56,
+    "RG": 0.58,
+    "BG": 0.49,
+    "state": "DAY"
+   },
+   "A2s1 half 1": {
+    "utc": "14:17:14.857",
+    "avg_luma": 56,
+    "RG": 0.58,
+    "BG": 0.49,
+    "state": "DAY"
+   },
+   "A2s2 half 1": {
+    "utc": "14:17:15.557",
+    "avg_luma": 56,
+    "RG": 0.58,
+    "BG": 0.49,
+    "state": "DAY"
+   },
+   "C1s0 half 0": {
+    "utc": "14:20:36.557",
+    "avg_luma": 55,
+    "RG": 0.58,
+    "BG": 0.48,
+    "state": "DAY"
+   },
+   "C1s1 half 0": {
+    "utc": "14:20:37.257",
+    "avg_luma": 55,
+    "RG": 0.57,
+    "BG": 0.5,
+    "state": "DAY"
+   },
+   "C1s2 half 0": {
+    "utc": "14:20:37.958",
+    "avg_luma": 55,
+    "RG": 0.57,
+    "BG": 0.5,
+    "state": "DAY"
+   },
+   "C2s0 half 0": {
+    "utc": "14:22:30.958",
+    "avg_luma": 56,
+    "RG": 0.57,
+    "BG": 0.48,
+    "state": "DAY"
+   },
+   "C2s1 half 0": {
+    "utc": "14:22:31.657",
+    "avg_luma": 56,
+    "RG": 0.57,
+    "BG": 0.48,
+    "state": "DAY"
+   },
+   "C2s2 half 0": {
+    "utc": "14:22:32.358",
+    "avg_luma": 56,
+    "RG": 0.57,
+    "BG": 0.48,
+    "state": "DAY"
+   }
+  }
+ }
+}

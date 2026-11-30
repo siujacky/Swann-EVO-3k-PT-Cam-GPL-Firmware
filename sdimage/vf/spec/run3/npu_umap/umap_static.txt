@@ -1,0 +1,25 @@
+acomm        identical in A1..C2
+adec         identical in A1..C2
+aenc         identical in A1..C2
+ai           changes
+aio          changes
+ao           changes
+chnl         changes
+cipher       identical in A1..C2
+h264e        changes
+isp          changes
+jpege        identical in A1..C2
+logmpp       identical in A1..C2
+media-mem    identical in A1..C2
+rc           changes
+rgn          changes
+svp_774      changes
+sys          changes
+vb           changes
+venc         changes
+vgs          changes
+vi           changes
+vo_dev0      identical in A1..C2
+vo_dev1      identical in A1..C2
+vpss         changes
+xmcl.774     identical in A1..C2

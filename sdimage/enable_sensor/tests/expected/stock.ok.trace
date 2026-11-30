@@ -1,0 +1,15 @@
+open /dev/sys flags=O_RDWR mode=0 = /dev/sys#1
+ioctl /dev/sys#1 cmd=0xc00c5915(RW,'Y',0x15,12) in=09000000.3c000000.00000000 = 0 out=09000000.3c000000.00000000
+ioctl /dev/sys#1 cmd=0xc00c5915(RW,'Y',0x15,12) in=09000000.3d000000.00366e01 = 0 out=09000000.3d000000.00366e01
+ioctl /dev/sys#1 cmd=0xc00c5915(RW,'Y',0x15,12) in=09000000.3c000000.01000000 = 0 out=09000000.3c000000.01000000
+ioctl /dev/sys#1 cmd=0xc00c5915(RW,'Y',0x15,12) in=3f000000.79000000.01000000 = 0 out=3f000000.79000000.01000000
+sleep clock_nanosleep(clock=0,flags=0,rem=NULL) 0.000200000 s = 0
+ioctl /dev/sys#1 cmd=0xc00c5915(RW,'Y',0x15,12) in=3f000000.79000000.00000000 = 0 out=3f000000.79000000.00000000
+open /dev/i2c-0 flags=O_RDWR mode=0 = /dev/i2c-0#1
+ioctl /dev/i2c-0#1 cmd=0x00000706(-,'\x07',0x6,0) arg=0x30 = 0
+exit 0
+node /dev/sys holds 0 bytes sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+node /dev/i2c-0 holds 0 bytes sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+stdout [SENSOR]mis4001_set_slave_addr[470]: Sensor dev [0] set slave addr 0x60 success.\n
+stdout [SENSOR]mis4001_i2c_init[498]: ====== i2c[0] init success!=======\n
+stdout enable_sensor: 0x0\n

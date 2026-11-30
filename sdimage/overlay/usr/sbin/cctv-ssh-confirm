@@ -1,0 +1,35 @@
+#!/bin/sh
+# cctv-sd: confirm a waiting "turn SSH on" request from the camera itself - for someone at the serial
+# console (maintenance boot) or with a root shell on it, instead of pressing the camera's button.
+# Switching SSH on in the web page (POST /api/ssh enabled=1) only opens a 2-minute window; onvifd
+# turns SSH on once someone at the camera confirms it: a press of the button (released before the
+# red light), or this flag file. onvifd looks for it on every pass of its loop while a window is
+# open (about every 50 ms) and removes it after acting on it; it also removes it when a window opens
+# or ends, so a flag made before the request never counts. The old path is removed first and the
+# flag is created with noclobber (O_EXCL): a symlink planted at that path is never followed.
+F=/tmp/cctv-ssh-confirm
+CONF=/mnt/persist/cctv/camera.conf
+# exactly as onvifd and S95ssh read it: the last ssh= line, and its value is 1
+on() { [ "$({ sed -n 's/^ssh=//p' "$CONF"; } 2>/dev/null | sed -n '$p')" = 1 ]; }
+done_on() { echo "SSH turned on: dropbear starts within about 5 seconds (it needs a public key - add one on the web page)."; exit 0; }
+
+if on; then echo "SSH is already on - nothing to confirm."; exit 0; fi
+rm -f "$F" 2>/dev/null
+if ! ( set -C; : > "$F" ) 2>/dev/null; then
+  echo "Cannot create $F - nothing changed."
+  exit 1
+fi
+i=0
+while [ -f "$F" ] && [ $i -lt 25 ]; do sleep 0.2; i=$((i + 1)); done    # up to 5 s: onvifd may be busy
+if [ -f "$F" ]; then
+  rm -f "$F"
+  on && done_on                                     # (taken just now)
+  echo "No SSH turn-on request is waiting, so nothing changed. Switch SSH on in the web page first,"
+  echo "then run cctv-ssh-confirm (or press the camera's button once) within 2 minutes."
+  exit 1
+fi
+on && done_on
+echo "The request was not confirmed and SSH stays off: the setup hotspot is open, no camera password"
+echo "is set (also in the saved settings, e.g. just restored) or the camera is about to restart"
+echo "(see the onvifd log)."
+exit 1

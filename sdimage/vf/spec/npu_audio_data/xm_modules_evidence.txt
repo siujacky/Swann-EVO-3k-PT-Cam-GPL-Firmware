@@ -1,0 +1,202 @@
+# Evidence extracted from the stock kernel modules in C:\cctv-1\extract\data\modules (arm-linux-gnueabihf-objdump / nm)
+
+## xm_ai.ko: ioctl table (.rodata+0x58, 8-byte entries {cmd,0}) and handler symbols in address order
+ 0040 d2080000 d8080000 de080000 e4080000  ................
+ 0050 ea080000 f0080000 005a54c0 00000000  .........ZT.....
+ 0060 015a5440 00000000 025a54c0 00000000  .ZT@.....ZT.....
+ 0070 035a0440 00000000 045a04c0 00000000  .Z.@.....Z......
+ 0080 055a0440 00000000 065a0840 00000000  .Z.@.....Z.@....
+ 0090 075a0840 00000000 085a0840 00000000  .Z.@.....Z.@....
+ 00a0 095a0840 00000000 0a5a10c0 00000000  .Z.@.....Z......
+ 00b0 0b5a10c0 00000000 0c5a0cc0 00000000  .Z.......Z......
+ 00c0 0d5a0cc0 00000000 0e5a10c0 00000000  .Z.......Z......
+ 00d0 0f5a0cc0 00000000 00000000 00000000  .Z..............
+ 00e0 115a0440 00000000 125a04c0 00000000  .Z.@.....Z......
+00001635 T ai_ioctl_get_default_attr
+0000163f T ai_ioctl_set_dev_attr
+00001649 T ai_ioctl_get_dev_attr
+00001653 T ai_ioctl_clr_dev_attr
+00001659 T ai_ioctl_enable_dev
+00001663 T ai_ioctl_disable_dev
+0000166d T ai_ioctl_create_chn
+00001677 T ai_ioctl_destroy_chn
+00001681 T ai_ioctl_enable_chn
+0000168b T ai_ioctl_disable_chn
+00001695 T ai_ioctl_get_proc_phyaddr
+000016a1 T ai_ioctl_vqe_enable
+000017b9 T ai_ioctl_enable_ecframe
+000017bf T ai_ioctl_enable_orgframe
+000017c5 T ai_ioctl_set_ec_source
+000017cb T ai_ioctl_set_dev_param
+000017d1 T ai_ioctl_set_share_mode
+000017d7 T ai_ioctl_get_share_mode
+
+## xm_ao.ko: ioctl table (.rodata+0x48) and handler symbols
+ 0030 e6050000 ec050000 00000000 1e020000  ................
+ 0040 01000000 23020000 005834c0 00000000  ....#....X4.....
+ 0050 015834c0 00000000 025834c0 00000000  .X4......X4.....
+ 0060 035804c0 00000000 045804c0 00000000  .X.......X......
+ 0070 055804c0 00000000 06580cc0 00000000  .X.......X......
+ 0080 075808c0 00000000 085808c0 00000000  .X.......X......
+ 0090 095808c0 00000000 0a5808c0 00000000  .X.......X......
+ 00a0 0b5808c0 00000000 0c5808c0 00000000  .X.......X......
+ 00b0 0d5810c0 00000000 0e580cc0 00000000  .X.......X......
+00000465 T ao_get_aec_data
+00000a5d T ao_ioctl_get_dev_def_attr
+00000aa5 T ao_ioctl_set_dev_attr
+00000c3d T ao_ioctl_get_dev_attr
+00000c95 T ao_ioctl_clr_dev_attr
+00000cf5 T ao_ioctl_set_dev_enable
+00000db1 T ao_ioctl_set_dev_disable
+00000e99 T ao_ioctl_set_dev_param
+00000ed1 T ao_ioctl_create_chn
+00001099 T ao_ioctl_destroy_chn
+00001101 T ao_ioctl_set_chn_enable
+000011c5 T ao_ioctl_set_chn_disable
+00001229 T ao_ioctl_pause_chn
+000012dd T ao_ioctl_resume_chn
+00001391 T ao_ioctl_get_chn_proc_info
+00001411 T ao_ioctl_set_chn_vqe_enable
+00002411 T ao_hal_get_aec_data
+
+## xm_ai.ko ai_ioctl_vqe_enable (cmd 0xc0105a0b): reads {dev<=1, chn<=2, en (+8), ec_en (+12)}; calls ai_chn_destroy_ec_buf when disabling
+000016a0 <ai_ioctl_vqe_enable>:
+    16a0:	e92d 4ff0 	stmdb	sp!, {r4, r5, r6, r7, r8, r9, sl, fp, lr}
+    16a4:	1d0a      	adds	r2, r1, #4
+    16a6:	680b      	ldr	r3, [r1, #0]
+    16a8:	b095      	sub	sp, #84	@ 0x54
+    16aa:	e892 0c04 	ldmia.w	r2, {r2, sl, fp}
+    16ae:	2b01      	cmp	r3, #1
+    16b0:	d86d      	bhi.n	178e <ai_ioctl_vqe_enable+0xee>
+    16b2:	2a02      	cmp	r2, #2
+    16b4:	d86d      	bhi.n	1792 <ai_ioctl_vqe_enable+0xf2>
+    16b6:	f04f 08f0 	mov.w	r8, #240	@ 0xf0
+    16ba:	4c39      	ldr	r4, [pc, #228]	@ (17a0 <ai_ioctl_vqe_enable+0x100>)
+    16bc:	fb08 f803 	mul.w	r8, r8, r3
+    16c0:	eb03 0343 	add.w	r3, r3, r3, lsl #1
+    16c4:	4413      	add	r3, r2
+    16c6:	f854 6023 	ldr.w	r6, [r4, r3, lsl #2]
+    16ca:	2e00      	cmp	r6, #0
+    16cc:	d063      	beq.n	1796 <ai_ioctl_vqe_enable+0xf6>
+    16ce:	f504 7901 	add.w	r9, r4, #516	@ 0x204
+    16d2:	eb09 0983 	add.w	r9, r9, r3, lsl #2
+    16d6:	4648      	mov	r0, r9
+    16d8:	f7ff fffe 	bl	0 <osal_down_interruptible>
+			16d8: R_ARM_THM_CALL	osal_down_interruptible
+    16dc:	4607      	mov	r7, r0
+
+## xm_common.ko base_ioctl: /dev/vb cmd 0x420a tail-calls the routine at 0x1ab4 (destroys every pool, kfree tables, memset 200-byte VB config to 0) = VB EXIT
+00001b72 <base_ioctl+0x42>:
+    1b72:	f244 230a 	movw	r3, #16906	@ 0x420a
+    1b76:	4298      	cmp	r0, r3
+    1b78:	f000 823f 	beq.w	1ffa <base_ioctl+0x4ca>
+00001ffa <base_ioctl+0x4ca>:
+    1ffa:	b009      	add	sp, #36	@ 0x24
+    1ffc:	e8bd 43f0 	ldmia.w	sp!, {r4, r5, r6, r7, r8, r9, lr}
+    2000:	e558      	b.n	1ab4 <drv_vb_destory_pool+0x40>
+00001ab4 <drv_vb_destory_pool+0x40>:
+    1ab4:	b5f8      	push	{r3, r4, r5, r6, r7, lr}
+    1ab6:	4c1a      	ldr	r4, [pc, #104]	@ (1b20 <drv_vb_destory_pool+0xac>)
+    1ab8:	f104 00d8 	add.w	r0, r4, #216	@ 0xd8
+    1abc:	f7ff fffe 	bl	0 <osal_down>
+			1abc: R_ARM_THM_CALL	osal_down
+    1ac0:	4605      	mov	r5, r0
+    1ac2:	bb50      	cbnz	r0, 1b1a <drv_vb_destory_pool+0xa6>
+    1ac4:	6823      	ldr	r3, [r4, #0]
+    1ac6:	bb33      	cbnz	r3, 1b16 <drv_vb_destory_pool+0xa2>
+    1ac8:	f104 00d8 	add.w	r0, r4, #216	@ 0xd8
+    1acc:	f7ff fffe 	bl	0 <osal_up>
+			1acc: R_ARM_THM_CALL	osal_up
+    1ad0:	e00a      	b.n	1ae8 <drv_vb_destory_pool+0x74>
+    1ad2:	f850 0026 	ldr.w	r0, [r0, r6, lsl #2]
+    1ad6:	b148      	cbz	r0, 1aec <drv_vb_destory_pool+0x78>
+    1ad8:	f7ff ff5e 	bl	1998 <drv_vb_put_blk+0xe8>
+    1adc:	4607      	mov	r7, r0
+    1ade:	b128      	cbz	r0, 1aec <drv_vb_destory_pool+0x78>
+    1ae0:	463d      	mov	r5, r7
+    1ae2:	4810      	ldr	r0, [pc, #64]	@ (1b24 <drv_vb_destory_pool+0xb0>)
+    1ae4:	f7ff fffe 	bl	0 <osal_up>
+			1ae4: R_ARM_THM_CALL	osal_up
+    1ae8:	4628      	mov	r0, r5
+    1aea:	bdf8      	pop	{r3, r4, r5, r6, r7, pc}
+    1aec:	3601      	adds	r6, #1
+    1aee:	68e3      	ldr	r3, [r4, #12]
+    1af0:	6820      	ldr	r0, [r4, #0]
+    1af2:	42b3      	cmp	r3, r6
+    1af4:	d8ed      	bhi.n	1ad2 <drv_vb_destory_pool+0x5e>
+    1af6:	f7ff fffe 	bl	0 <osal_kfree>
+			1af6: R_ARM_THM_CALL	osal_kfree
+    1afa:	6860      	ldr	r0, [r4, #4]
+    1afc:	f7ff fffe 	bl	0 <osal_kfree>
+			1afc: R_ARM_THM_CALL	osal_kfree
+    1b00:	2100      	movs	r1, #0
+    1b02:	4809      	ldr	r0, [pc, #36]	@ (1b28 <drv_vb_destory_pool+0xb4>)
+    1b04:	22c8      	movs	r2, #200	@ 0xc8
+    1b06:	6061      	str	r1, [r4, #4]
+    1b08:	6021      	str	r1, [r4, #0]
+    1b0a:	f8c4 10e0 	str.w	r1, [r4, #224]	@ 0xe0
+    1b0e:	f7ff fffe 	bl	0 <osal_memset>
+			1b0e: R_ARM_THM_CALL	osal_memset
+    1b12:	4804      	ldr	r0, [pc, #16]	@ (1b24 <drv_vb_destory_pool+0xb0>)
+    1b14:	e7da      	b.n	1acc <drv_vb_destory_pool+0x58>
+
+## xm_common.ko sys_ioctl: cmd 0x40185920 (Y 0x20) -> 0x36bc: index byte <=19, user ptr u64 at +8, len at +16, copy_from_user into the /proc entry text registered by Y 0x1e (cmd 0xc040591e -> osal_create_proc_entry)
+000036bc <sys_ioctl+0x5a0>:
+    36bc:	7823      	ldrb	r3, [r4, #0]
+    36be:	2b13      	cmp	r3, #19
+    36c0:	d808      	bhi.n	36d4 <sys_ioctl+0x5b8>
+    36c2:	e9d4 1202 	ldrd	r1, r2, [r4, #8]
+    36c6:	430a      	orrs	r2, r1
+    36c8:	f000 8122 	beq.w	3910 <sys_ioctl+0x7f4>
+    36cc:	f856 5fec 	ldr.w	r5, [r6, #236]!
+    36d0:	42b5      	cmp	r5, r6
+    36d2:	d101      	bne.n	36d8 <sys_ioctl+0x5bc>
+    36d4:	4d09      	ldr	r5, [pc, #36]	@ (36fc <sys_ioctl+0x5e0>)
+    36d6:	e61e      	b.n	3316 <sys_ioctl+0x1fa>
+    36d8:	6d2a      	ldr	r2, [r5, #80]	@ 0x50
+    36da:	4293      	cmp	r3, r2
+    36dc:	f000 811c 	beq.w	3918 <sys_ioctl+0x7fc>
+    36e0:	682d      	ldr	r5, [r5, #0]
+    36e2:	e7f5      	b.n	36d0 <sys_ioctl+0x5b4>
+00003700 <sys_ioctl+0x5e4>:
+    3700:	2000      	movs	r0, #0
+    3702:	f7ff fffe 	bl	0 <osal_access_ok>
+			3702: R_ARM_THM_CALL	osal_access_ok
+    3706:	2800      	cmp	r0, #0
+    3708:	f000 80fc 	beq.w	3904 <sys_ioctl+0x7e8>
+    370c:	6922      	ldr	r2, [r4, #16]
+    370e:	68a1      	ldr	r1, [r4, #8]
+    3710:	6c28      	ldr	r0, [r5, #64]	@ 0x40
+    3712:	f7ff fffe 	bl	0 <osal_copy_from_user>
+			3712: R_ARM_THM_CALL	osal_copy_from_user
+    3716:	2800      	cmp	r0, #0
+    3718:	f040 80f6 	bne.w	3908 <sys_ioctl+0x7ec>
+    371c:	6923      	ldr	r3, [r4, #16]
+    371e:	6c2a      	ldr	r2, [r5, #64]	@ 0x40
+    3720:	4413      	add	r3, r2
+    3722:	f803 0c01 	strb.w	r0, [r3, #-1]
+    3726:	e5f5      	b.n	3314 <sys_ioctl+0x1f8>
+
+## xm_common.ko: Y 0x18 (0x40045918) -> 0x388c stores [base+0xbc] and calls sys_set_osd_link_reg; Y 0x1c (0x4004591c) -> 0x38dc stores [base+0xc4]; getters drv_sys_get_osd_link_cfg/_vgs_link_cfg/_yuv2rgb_link_cfg read +0xbc/+0xc0/+0xc4
+0000388c <sys_ioctl+0x770>:
+    388c:	f8d6 30e8 	ldr.w	r3, [r6, #232]	@ 0xe8
+    3890:	2b00      	cmp	r3, #0
+    3892:	d03b      	beq.n	390c <sys_ioctl+0x7f0>
+    3894:	2c00      	cmp	r4, #0
+    3896:	d03b      	beq.n	3910 <sys_ioctl+0x7f4>
+    3898:	6820      	ldr	r0, [r4, #0]
+    389a:	2801      	cmp	r0, #1
+    389c:	f63f af1a 	bhi.w	36d4 <sys_ioctl+0x5b8>
+    38a0:	f8c6 00bc 	str.w	r0, [r6, #188]	@ 0xbc
+    38a4:	f7ff fffe 	bl	5ce4 <sys_set_osd_link_reg>
+			38a4: R_ARM_THM_CALL	sys_set_osd_link_reg
+    38a8:	e534      	b.n	3314 <sys_ioctl+0x1f8>
+000038dc <sys_ioctl+0x7c0>:
+    38dc:	f8d6 30e8 	ldr.w	r3, [r6, #232]	@ 0xe8
+    38e0:	b1a3      	cbz	r3, 390c <sys_ioctl+0x7f0>
+    38e2:	b1ac      	cbz	r4, 3910 <sys_ioctl+0x7f4>
+    38e4:	6823      	ldr	r3, [r4, #0]
+    38e6:	2b01      	cmp	r3, #1
+    38e8:	f63f aef4 	bhi.w	36d4 <sys_ioctl+0x5b8>
+    38ec:	f8c6 30c4 	str.w	r3, [r6, #196]	@ 0xc4
+    38f0:	e510      	b.n	3314 <sys_ioctl+0x1f8>

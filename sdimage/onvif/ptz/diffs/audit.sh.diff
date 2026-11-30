@@ -1,0 +1,12 @@
+--- a/sdimage/audit.sh
++++ b/sdimage/audit.sh
+@@ -22,6 +22,9 @@
+ # turning SSH on needs a button press within onvifd's 2-minute window; only tests may shorten it
+ hits=$(grep -rlI -- CCTV_SSH_CONFIRM_MS "$R" 2>/dev/null | sed "s#$R##" | tr '\n' ' ')
+ echo "   text files setting the test-only CCTV_SSH_CONFIRM_MS (should be none): ${hits:-none}"
++# a pause of 60 s between pan/tilt calibration runs (each grinds the end stops); only tests may shorten it
++hits=$(grep -rlI -- CCTV_PTZ_CAL_GAP_MS "$R" 2>/dev/null | sed "s#$R##" | tr '\n' ' ')
++echo "   text files setting the test-only CCTV_PTZ_CAL_GAP_MS (should be none): ${hits:-none}"
+ qemu-arm-static "$R/usr/sbin/dropbear" -V 2>&1 | sed 's/^/   /'
+ for a in kex sig cipher mac; do echo "   $a: $(qemu-arm-static "$R/usr/sbin/dropbear" -Q $a 2>&1 | tr '\n' ' ')"; done
+ echo "== backdoor / cloud markers in any file (text and binaries):"

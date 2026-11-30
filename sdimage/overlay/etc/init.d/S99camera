@@ -1,0 +1,27 @@
+#!/bin/sh
+# cctv-sd: run only the vendor main app (sensor/ISP/encoder/NPU/RTSP server).
+# Deliberately NOT started: SwannAgent (AWS IoT + TUTK P2PTunnelServer),
+# swann_clip_uploader, cmd_exe, remote_console.
+# bindlocal.so keeps the app's internal TCP services (2018/8686/85) on 127.0.0.1.
+
+case "$1" in
+  start)
+    mkdir -p /var/log/main
+    printf 's65536\nn2\n' > /var/log/main/config
+    (
+      # setup mode (no Wi-Fi configured, e.g. after a factory reset): the video app waits,
+      # so it cannot scan or touch wlan0 while the setup hotspot runs
+      while [ ! -s /mnt/persist/cctv/wpa.conf ]; do sleep 5; done
+      while true; do
+        # overlay timezone: POSIX TZ rule from camera.conf (re-read on every restart)
+        TZV=$(sed -n 's/^tz=//p' /mnt/persist/cctv/camera.conf 2>/dev/null | sed -n '$p')
+        cd /mnt/app && TZ="$TZV" LD_LIBRARY_PATH=/mnt/app/lib LD_PRELOAD=/lib/bindlocal.so \
+          ./swann_2505ac 2>&1 | svlogd -tt /var/log/main
+        echo "[sd] main app exited - restarting in 3 s" > /dev/console
+        sleep 3
+      done
+    ) &
+    echo "[sd] main app started, log: /var/log/main/current"
+    ;;
+esac
+exit 0

@@ -1,0 +1,15 @@
+{
+ "xm_isp.ko sha256": "4ca9f78c230592d3f3463847c5cbf61538d0c2598720f4be1462908d8c82a30d",
+ "literal words present": {
+  "0x30101110": true,
+  "0x30102000": true,
+  "0x3010334c": true,
+  "0x30104444": true,
+  "0x30106000": true,
+  "0x30107000": true,
+  "0x30108000": true,
+  "0x30101000 (BE regs, stat init)": true,
+  "0x30190000 (AE zone SRAM)": true,
+  "0x30191000 (AE hist SRAM)": true
+ }
+}

@@ -1,0 +1,41 @@
+cctv-sd C runtime, built by sdimage/libs/build_libs.sh (toolchain stamp 1f176a128e39511a)
+Buildroot 2024.05.3 (sha256 b888ed7cb22cba1b5cbd242f9dcd31e090bd9c908d404f12f1b950e0062b6969, signature by AB07D806D2CE741FB886EE50B025BA8B59C36319)
+toolchain: arm-buildroot-linux-uclibcgnueabihf-gcc.br_real (Buildroot 2024.05.3) 12.4.0; GNU ld (GNU Binutils) 2.41; Linux 5.10.223 headers
+compiler defaults: --with-abi=aapcs-linux --with-cpu=cortex-a7 --with-fpu=neon-vfpv4 --with-float=hard --with-mode=arm ; GCC target libraries: CFLAGS_FOR_TARGET -O2 -mno-unaligned-access
+uClibc-ng 1.0.48 (sha256 3bf5fc6cc5cbc454b6c478424755c6f71e7c15578a2c966f02606aa5c5596e21, signature by 0A92FDE301DBA4A79B7A0AD31C0DFF28D2C17D67), config uclibc-ng-1.0.48.config
+uClibc's en_US.UTF-8 tables: generated from glibc 2.27's locale sources (sha256 5172de54318ec0b7f2735e5a91d908afe1c9ca291fec16b5374d9faadfc1fc72, signature by 7273542B39962DF7B299931416792B4EA25340F8), compiled by the host's localedef (ldd (Ubuntu GLIBC 2.39-0ubuntu8.12) 2.39)
+locale-tables-sha256: 2340ab6bbf36e0efaeddab128fa518524af09511c34690b4af55ef49c69419da
+files:
+  libuClibc-1.0.48.so 599960 bytes sha256 b99a6c3c547219d55bff501304a4db589e8c50604bb15b826952d37fd35a4ae6
+  ld-uClibc-1.0.48.so 29504 bytes sha256 fe245708aec9682675f50c18091271ac464fd687b791d4fa5378057247d6793c
+  libgcc_s.so.1 124340 bytes sha256 c12924f2274f2f9972cfe608b41be7f63f9361f58cb4bcd014e685fb087bcb25
+  libstdc++.so.6 4876 bytes sha256 00bff1162c69f1f7e6874eabb504083fd29142c754aae11c5b745543dfbf0f95
+comparison with the stock files (tests/code_compare.py: every code region - each local and global function
+of the unstripped build and the code between them - instructions, branch targets and literals resolved;
+unwind tables, RW segment, .rodata; differing regions must be in tests/code_allowlist.txt with their bytes):
+  == libuClibc-1.0.48.so: 1946 code regions (1941 at function symbols, 5 unnamed), 367028 bytes
+     identical to stock code: 1933 regions, 351204 bytes (literal words: 1363 equal, 2168 same address after the layout change; branch targets: 3449 same place, 950 same PLT symbol, 16 into differing local functions, each to one stock place)
+     .bss: 39 objects the code references are at other offsets in stock's .bss (same .bss size; a consistent one-to-one map)
+     differing regions: 13 (13 allow-listed with their exact bytes, 0 unexpected)
+     stock code not matched by an identical new region: 15764 bytes in 13 pieces (the differing new regions: 15824 bytes)
+     unwind tables (147 entries, stock 153): the entry covering each instruction of the 1933 identical regions equals stock's
+     RW segment: 575 words, 340 with relocations (same type/symbol, targets resolved), 3 link-time addresses resolved; others equal
+     .rodata: 149117 of 149186 bytes verified equal (objects and strings the code and the RW pointers reference, 41 exported objects, 56 further object symbols found byte-identical in stock's .rodata)
+     version banner: 'GNU CC version 12.2.0.' in stock, '12.4.0.' in new (1 object equal but for that)
+     text strings (NUL-terminated, >= 4 printable bytes) missing in the other file's .rodata: 1 of stock's, 1 of new's (a heuristic: table bytes that look like text count too)
+  == ld-uClibc-1.0.48.so: 56 code regions (45 at function symbols, 11 unnamed), 19320 bytes
+     identical to stock code: 56 regions, 19320 bytes (literal words: 126 equal, 116 same address after the layout change; branch targets: 127 same place, 0 same PLT symbol, 0 into differing local functions, each to one stock place)
+     differing regions: 0 (0 allow-listed with their exact bytes, 0 unexpected)
+     stock code not matched by an identical new region: 0 bytes in 0 pieces (the differing new regions: 0 bytes)
+     unwind tables (0 entries, stock 0): the entry covering each instruction of the 0 identical regions equals stock's
+     RW segment: 83 words, 36 with relocations (same type/symbol, targets resolved), 2 link-time addresses resolved; others equal
+     .rodata: 1142 of 1142 bytes verified equal (objects and strings the code and the RW pointers reference, 0 exported objects, 0 further object symbols found byte-identical in stock's .rodata)
+     text strings (NUL-terminated, >= 4 printable bytes) missing in the other file's .rodata: 0 of stock's, 0 of new's (a heuristic: table bytes that look like text count too)
+  == libgcc_s.so.1: 1295 code regions (1293 at function symbols, 2 unnamed), 58898 bytes
+     identical to stock code: 1181 regions, 43650 bytes (literal words: 187 equal, 24 same address after the layout change; branch targets: 221 same place, 104 same PLT symbol, 17 into differing local functions, each to one stock place)
+     differing regions: 114 (114 allow-listed with their exact bytes, 0 unexpected)
+     stock code not matched by an identical new region: 16128 bytes in 40 pieces (the differing new regions: 15248 bytes)
+     unwind tables (32 entries, stock 32): the entry covering each instruction of the 1181 identical regions equals stock's
+     RW segment: 125 words, 62 with relocations (same type/symbol, targets resolved), 5 link-time addresses resolved; others equal
+     .rodata: 800 of 800 bytes verified equal (objects and strings the code and the RW pointers reference, 0 exported objects, 0 further object symbols found byte-identical in stock's .rodata)
+     text strings (NUL-terminated, >= 4 printable bytes) missing in the other file's .rodata: 0 of stock's, 0 of new's (a heuristic: table bytes that look like text count too)

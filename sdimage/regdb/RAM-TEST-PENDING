@@ -1,0 +1,11 @@
+The rootfs step-1 changes (STOCK_AUDIT.md section 3, step 1 #1-#5, #7, #8: our own S00devs, S01udev
+and S04gpio, the /proc/flash/regop hiding in rcS, S97media without xm_otp / xm_pm / xm_fb, the /etc
+files, the dead-file removals and the regulatory database) are in the live tree, so every build.sh
+run contains them, but they have not passed their RAM test on the camera yet.
+
+While this file exists, build.sh ends with a NOTE saying so. Delete this file once
+sdimage/V08_RAMTEST.md (the v0.8 checklist; INTEGRATION.md section 2 explains the step-1 checks) has
+passed on the camera (sd_boot.py testboot --from-sd).
+
+The image without these changes: sdimage/release/v0.7/rootfs.sq (sha256 cf85eba2...), or rebuild
+after reverting them (INTEGRATION.md section 3, "Full rollback").

@@ -1,0 +1,23 @@
+#!/bin/sh
+# cctv-sd factory reset - run by onvifd when the reset button is held 10 s (then it reboots
+# into setup mode). Erases every cctv-sd setting (Wi-Fi, name, fixed IP, time server,
+# password, SSH keys + host key, presets, toggles) and scrubs the home-network credentials the stock firmware
+# left in plain text in its own files on the settings partition. The vendor's other files
+# (incl. its cloud-agent identity in agent/) are kept, so a later stock restore still works.
+P=/mnt/persist
+[ -d $P ] || exit 1
+rm -rf $P/cctv && mkdir -p $P/cctv
+for f in $P/sta.conf $P/Wireless/RTL8188/sta.conf; do
+  [ -f "$f" ] && sed -i -e 's/^\([[:space:]]*\)psk=.*/\1psk=""/' -e 's/^\([[:space:]]*\)ssid=.*/\1ssid=""/' "$f"
+done
+if [ -f $P/swann_config.dat ]; then
+  sed -i -E -e 's/"WiFi SSID"[[:space:]]*:[[:space:]]*"([^"\\]|\\.)*"/"WiFi SSID":""/' \
+            -e 's/"WiFi Credentials"[[:space:]]*:[[:space:]]*"([^"\\]|\\.)*"/"WiFi Credentials":""/' $P/swann_config.dat
+fi
+if [ -f $P/auth_swann.dat ]; then
+  sed -i -E -e 's/"pwd"[[:space:]]*:[[:space:]]*"([^"\\]|\\.)*"/"pwd":""/' \
+            -e 's/"ssid"[[:space:]]*:[[:space:]]*"([^"\\]|\\.)*"/"ssid":""/' $P/auth_swann.dat
+fi
+sync
+echo "[sd] factory reset: settings erased, stored Wi-Fi credentials scrubbed" > /dev/console 2>/dev/null
+exit 0

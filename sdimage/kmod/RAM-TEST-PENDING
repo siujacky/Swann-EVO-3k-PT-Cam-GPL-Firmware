@@ -1,0 +1,9 @@
+The kernel modules in sdimage/kmod/out have not passed their RAM test on the camera yet:
+    c27a971039e992a2760a681d61e995dccaa944ed49eb14c6de2199be1e57b00a  motor.ko
+    394ef2ef0effb81eb334ba4a45a5537eddf1ef6b3d116f56732601ba6dcb00f7  gpio_driver.ko
+(written on 2026-11-28, when this component was delivered; build_kmod.sh writes this file again
+whenever the module bytes change).
+
+While this file exists, build.sh ends with a NOTE saying so. Delete it once sdimage/V08_RAMTEST.md
+(the v0.8 checklist; INTEGRATION.md section 5 explains each check) has passed on the camera with
+exactly these files (tests/run_tests.sh first).

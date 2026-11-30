@@ -1,0 +1,15 @@
+# sdimage/overlay/etc/init.d/S97media: against the file with sha256 1c5e68b16324dd10a764a71e70b221bca021bc07a9355a96ffde42648e3c8bfd
+--- a/sdimage/overlay/etc/init.d/S97media
++++ b/sdimage/overlay/etc/init.d/S97media
+@@ -71,7 +71,10 @@
+     insmod /mnt/data/modules/gpio_driver.ko
+     kmod_ours motor ||
+     insmod /mnt/data/modules/motor.ko
+-    cd /mnt/app && ./enable_sensor
++    # experiment A, no enable_sensor: the vendor app switches the sensor clock and reset on
++    # itself (sample_comm_isp_task), but only after its I2C sensor probe
++    # (sdimage/enable_sensor/INTEGRATION.md)
++    echo "[sd] media: no enable_sensor (the vendor app powers the sensor)"
+     ;;
+ esac
+ exit 0

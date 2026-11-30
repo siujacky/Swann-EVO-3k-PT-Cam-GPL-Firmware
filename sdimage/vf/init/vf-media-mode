@@ -1,0 +1,57 @@
+#!/bin/sh
+# cctv-sd vf test rootfs: which media stack runs in this boot (BusyBox ash).
+#   vf-media-mode decide   decide once per boot, record it in /run/vf/media.mode, print it
+#   vf-media-mode          print the recorded decision (or decide when there is none)
+# Output: "vf <why>" or "vendor <why>".
+#   kernel command line cctv_media=vf      -> vf        (RAM test: the RAM-only U-Boot env adds it)
+#   kernel command line cctv_media=vendor  -> vendor    (overrides camera.conf)
+#   /mnt/persist/cctv/camera.conf media=vf -> vf, with a crash guard like S97media's kmod-trying:
+#       /mnt/persist/cctv/vf-trying is made here; vf-guard removes it only when the video is up and
+#       the camera has run 10 minutes. A vf boot that ends earlier (an oops reboots after 10 s, a
+#       power cut, a reboot) or that never gets video (vf-guard then hands this boot to the vendor
+#       app and leaves the file) makes the NEXT boot use the vendor app once; the boot after that
+#       tries vf again. Not with the serial console (console=ttyAMA0: a RAM test or maintenance
+#       boot, someone is watching).
+#   anything else                          -> vendor    (v0.8 behaviour)
+# vf-guard may rewrite the record to "vendor fallback (...)" when it hands a boot to the vendor app.
+MODE=/run/vf/media.mode
+CONF=/mnt/persist/cctv/camera.conf
+TRY=/mnt/persist/cctv/vf-trying
+
+decide() {
+  cmd=" $(cat /proc/cmdline 2>/dev/null) "
+  case "$cmd" in
+    *" cctv_media=vf "*)     echo "vf kernel command line (cctv_media=vf)"; return ;;
+    *" cctv_media=vendor "*) echo "vendor kernel command line (cctv_media=vendor)"; return ;;
+  esac
+  m=$(sed -n 's/^media=\([a-z]*\)$/\1/p' "$CONF" 2>/dev/null | sed -n '$p')
+  if [ "$m" != vf ]; then
+    echo "vendor default"
+    return
+  fi
+  case "$cmd" in
+    *" console=ttyAMA0"*) echo "vf camera.conf media=vf (serial console: no crash guard)"; return ;;
+  esac
+  if [ -e "$TRY" ]; then
+    rm -f "$TRY"; sync -f /mnt/persist 2>/dev/null
+    echo "cctv-sd: vf: the last vf boot did not run 10 minutes with video - vendor app for this boot" > /dev/kmsg
+    echo "vendor crash guard (the last vf boot did not run 10 minutes with video; vf again next boot)"
+    return
+  fi
+  : > "$TRY" 2>/dev/null && sync -f /mnt/persist 2>/dev/null
+  echo "vf camera.conf media=vf"
+}
+
+case "$1" in
+  decide)
+    if [ -s "$MODE" ]; then cat "$MODE"; exit 0; fi
+    mkdir -p /run/vf
+    d=$(decide)
+    echo "$d" > "$MODE"
+    echo "$d"
+    ;;
+  *)
+    if [ -s "$MODE" ]; then cat "$MODE"; else exec "$0" decide; fi
+    ;;
+esac
+exit 0

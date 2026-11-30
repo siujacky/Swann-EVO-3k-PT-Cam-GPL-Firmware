@@ -1,0 +1,81 @@
+be_offset,size,dma_window,register,name,encoding,day_A2,day_C2_auto_after_night,night_B2,day_vs_night_differs,status,vendor_free_rewrite,evidence_notes
+0x0000,4,0,0x30101110,w0_0000,u32,00000500,00000500,00000500,no,UNKNOWN,keep base,0x00000500 in all 90 slots
+0x0004,8,0,0x30101114,blc_r_gr_gb_b,"4 x u16, 12-bit black level",[128 128 128 128],[128 128 128 128],[128 128 128 128],no,INFERRED,keep base,"128,128,128,128 = text BLC blc_r/gr/gb/b 128; static"
+0x0040,8,0,0x30101150,w0_0040,3 x u16 (+pad),[128 128 128],[128 128 128],[128 128 128],no,UNKNOWN,keep base,"128,128,128: a second black level?"
+0x00c0,8,0,0x301011d0,w0_00c0,2 x u32 of 5-bit fields,90841084 10841084,90841084 10841084,90841084 10841084,no,UNKNOWN,keep base,0x90841084 0x10841084 (fields = 4)
+0x00e4,8,1,0x30102000,stat_window,u32 bit31 enable | width-1; u32 height-1,800008ff 000006bf,800008ff 000006bf,800008ff 000006bf,no,INFERRED,keep base,0x800008ff 0x6bf = 2304 x 1728 (= text AAC awb window); first registers of the 0x30102000 statistics block
+0x00ec,96,1,0x30102008,w1_00ec_awb_cfg,static block,sha1:c7d2204efa,sha1:c7d2204efa,sha1:c7d2204efa,no,UNKNOWN,keep base,statistics configuration (white-point regions of groups A/B/C?); identical in all phases
+0x014c,12,1,0x30102068,stat_luma_weights,3 x u32,[77 150 29],[77 150 29],[77 150 29],no,INFERRED,keep base,"77,150,29 = BT.601 luma x256"
+0x0158,88,1,0x30102074,w1_0158_table,byte pattern 00 20 80 c0 c0 c0 cb e0 ff repeated,sha1:0fa4ec104c,sha1:0fa4ec104c,sha1:0fa4ec104c,no,UNKNOWN,keep base,static
+0x01b4,4,1,0x301020d0,w1_01b4,u32 = 1,00000001,00000001,00000001,no,UNKNOWN,keep base,"register 0x301020d0, just before the group-A result registers"
+0x01b8,100,1,0x301020d4,awb_result_regs,zero,zero,zero,zero,no,DERIVED,keep 0,registers 0x301020d4..0x30102134 = statistics group A/B/C sums and counts (read back into stat+0x1650..0x16b7)
+0x0308,4,1,0x30102224,w1_0308,u32 = 0x130 (304),00000130,00000130,00000130,no,UNKNOWN,keep base,static; the word before the ELSC coefficients
+0x030c,16,1,0x30102228,elsc_coef_R,"+0 s23 coef0 | +4 u16 coef1, +6 u16 coef4 | +8 s23 coef3, +0xB u8 coef2 | +0xC u32 coef5",[-50 112 20 -53 73 1],[-50 113 20 -53 74 1],[-59 133 23 -62 87 1],yes,VERIFIED,AWB: when CT changes,= text ELSC coef0..5 row 0 (row 0 = R by the r/g/b_max order)
+0x031c,16,1,0x30102238,elsc_coef_G,"+0 s23 coef0 | +4 u16 coef1, +6 u16 coef4 | +8 s23 coef3, +0xB u8 coef2 | +0xC u32 coef5",[-91 208 39 -97 138 1],[-91 208 39 -97 138 1],[-90 205 38 -96 136 1],yes,VERIFIED,AWB: when CT changes,= text ELSC coef0..5 row 1 (row 1 = G by the r/g/b_max order)
+0x032c,16,1,0x30102248,elsc_coef_B,"+0 s23 coef0 | +4 u16 coef1, +6 u16 coef4 | +8 s23 coef3, +0xB u8 coef2 | +0xC u32 coef5",[-44 100 19 -47 66 1],[-43 99 19 -46 65 1],[-33 75 14 -35 50 1],yes,VERIFIED,AWB: when CT changes,= text ELSC coef0..5 row 2 (row 2 = B by the r/g/b_max order)
+0x033c,6,1,0x30102258,elsc_max_rgb,"u16 r_max, u16 g_max (0x33c), u16 b_max (0x340)",[42 81 40],[42 81 39],[49 79 30],yes,VERIFIED,AWB: when CT changes,= text ELSC r_max/g_max/b_max
+0x0344,12,1,0x30102260,w1_0344,u32 x3,00000703 00000000 3232028c,00000703 00000000 3232028c,00000703 00000000 3232028c,no,UNKNOWN,keep base,"0x703, 0, 0x3232028c; static"
+0x0350,8,1,0x3010226c,w1_0350,u32 x2,00000014 0000000c,00000014 0000000c,00000014 0000000c,no,UNKNOWN,keep base,"20, 12; static"
+0x0374,8,1,0x30102290,wb_gain,"u32 R<<16|Gr, u32 B<<16|Gb; u16, 4096 = 1.0",gr=4096 r=7472 gb=4096 b=8528,gr=4096 r=7408 gb=4096 b=8592,gr=4096 r=4864 gb=4096 b=9168,yes,VERIFIED,AWB: every AWB run,= text DGN wb_gain_r/gr/gb/b (and AWB r/b_gain x16)
+0x0384,4,1,0x301022a0,dgn_enable,u32 = 1,00000001,00000001,00000001,no,INFERRED,keep base,text wb_gain_en = isp_dgain_en = 1
+0x038c,8,1,0x301022a8,isp_dgain,"u32 R<<16|Gr, u32 B<<16|Gb (channel order by analogy with wb_gain); 4096 = 1.0",[4096 4096 4096 4096],[4112 4112 4112 4112],[4160 4160 4160 4160],yes,VERIFIED,AE: every frame (= sync gains),app writes the current value (= 0x20ac); the kernel overwrites it at DMA time with the value of the frame 2 earlier
+0x03a0,28,1,0x301022bc,w1_03a0_geometry,u32 x7,sha1:a0cec97550,sha1:a0cec97550,sha1:a0cec97550,no,UNKNOWN,keep base,"0x09000000 0x06c00000 0x06c00900 0x0fc8d8c0 0x001d964d 0x8ff 0x6bf: 2304/1728, W-1/H-1 + two scale factors"
+0x04e4,144,1,0x30102400,elsc_derived,"per channel c: 0x4e4+8c=16*coef0, +4=127; 0x4fc+4c=-4*coef0; 0x508+4c=-4*coef1 (s21); 0x514+8c=16*coef3, +4=127; 0x52c+4c=-4*coef3; 0x538+4c=-4*coef4 (s21); 0x544+8c=16*coef5, +4=0; 0x55c..0x570 = 0x7ffffffc if coef5 else 0",sha1:9ec94f3c36,sha1:e2e3cf44f7,sha1:bd98ec19c9,yes,VERIFIED,AWB: with elsc_coef,formulas hold in all 90 slots (BE-internal check)
+0x08c0,4,2,0x3010334c,chroma_gain_pair,u8 at +2 and +3,[100 100],[100 100],[0 0],yes,INFERRED,day/night switch,"100/100 in day, 0/0 in forced night; the only changed word that can explain the exactly grey night output (U=V=128 in every night NV12 pixel); first word of window 2 (0x3010334c)"
+0x08c4,12,2,0x30103350,w2_08c4,u32 x3,80897300 56078800 00000200,80897300 56078800 00000200,80897300 56078800 00000200,no,UNKNOWN,keep base,0x80897300 0x56078800 0x200; static
+0x0928,8,2,0x301033b4,w2_0928,u32 x2,01070a13 00ffff01,01070a13 00ffff01,01070a13 00ffff01,no,UNKNOWN,keep base,0x01070a13 0x00ffff01; static
+0x0e74,4,2,0x30103900,w2_0e74,u32 = 1,00000001,00000001,00000001,no,UNKNOWN,keep base,static
+0x0e7c,4,2,0x30103908,kernel_0e7c,u32 0x101,00000101,00000101,00000101,no,VERIFIED,kernel writes it,bit0 + bit8: the bits hal_isp_alg_get_be_ctrl_args sets (ISP_NIGHT_SPEC 3.4)
+0x0e8c,8,2,0x30103918,kernel_wh,"u32 width-1, u32 height-1",000008ff 000006bf,000008ff 000006bf,000008ff 000006bf,no,VERIFIED,kernel writes it,"0x8ff, 0x6bf"
+0x1174,128,2,0x30103c00,drc_curve,"64 x u16, 10-bit output (identity = 16*i)",[0 16 32 48 64 80 ... 976 992 1008] (64),[0 16 32 48 64 80 ... 976 992 1008] (64),[0 23 46 69 91 114 ... 976 992 1008] (64),yes,VERIFIED,AE/DRC: per frame (histogram driven),identity in every lit-day sample; shadow-lifting curve at night; changes frame to frame while AE moves (B1). Name DRC: INFERRED (matches the 64-bin histogram at stat+0x16c0)
+0x11f4,12,2,0x30103c80,drc_params,6 x u16,[3073 0 0 754 4505 5633],[3073 0 0 754 4505 5633],[3073 0 0 754 4505 5633],no,UNKNOWN,keep base,"3073, 0, 0, 754, 4505, 5633; static"
+0x1474,4,2,0x30103f00,ccm_enable,bit31,1,1,0,yes,VERIFIED,day/night switch,= text AWB ccm_en in all 18 samples
+0x1480,18,2,0x30103f0c,ccm,"9 x s12 (512 = 1.0), memory order c00,c01,c10,c02,c11,c12,c20,c21,c22",[1160 -178 -470 -300 780 32 12 -898 1398],[1168 -176 -480 -306 784 34 16 -908 1404],[1152 -180 -460 -302 786 28 14 -906 1404],yes,VERIFIED,AWB: every AWB run,= 2 x text CCM (rows of the text sum to 256); rows sum to 512 in all 90 slots only in this order
+0x1492,18,2,0x30103f1e,csc_rgb2yuv,"9 x s12 (512 = 1.0), memory order Y_B,Y_R,Y_G,U_R,U_G,U_B,V_R,V_G,V_B",[58 153 301 -87 -169 256 256 -215 -41],[58 153 301 -87 -169 256 256 -215 -41],[58 153 301 -87 -169 256 256 -215 -41],no,VERIFIED,keep base,BT.601 full range (0.299/0.587/0.114 ...); static in all phases (night grey is not done here); order of the first triple DERIVED from a luma model fit (checks.json csc_model)
+0x14a4,12,2,0x30103f30,csc_offsets,"u16 at 0x14a6 (Y), 0x14aa (U), 0x14ae (V)",[0 2048 2048],[0 2048 2048],[0 2048 2048],no,INFERRED,keep base,"0, 0x800, 0x800 = 0/128/128 in 12 bit: full-range output (NV12 Y reaches 3..255)"
+0x14b4,8,3,0x30104448,w3_daynight,"u32, u32 (u16 lo + 0x18ff hi)",[0x00003648 0x18ff3648],[0x00003648 0x18ff3648],[0x0000283f 0x18ff283f],yes,UNKNOWN,day/night switch,"0x3648/0x18ff3648 in day (A and C), 0x283f/0x18ff283f in night; window 3 = registers 0x30104444..0x30104457"
+0x14bc,8,3,0x30104450,w3_result_regs,zero,00000000 00000000,00000000 00000000,00000000 00000000,no,DERIVED,keep 0,registers 0x30104450/54 = the source of stat+0x16b8
+0x14c4,116,4,0x30106000,w4_static,static block,sha1:4ce4d2be4e,sha1:4ce4d2be4e,sha1:4ce4d2be4e,no,UNKNOWN,keep base,window 4 (0x30106000); NR/sharpen?
+0x1538,4,4,0x30106074,w4_gain_1538,"u16 lo (300), u16 hi",[300 672],[300 678],[300 700],yes,INFERRED,AE: with ISO (or hold),"hi = 672 (A, ISO 256), 678 (C, ISO 245), 700 (B, ISO 100): gain-interpolated strength"
+0x153c,4,4,0x30106078,w4_153c,u32 0x012c0000 (hi u16 = 300),012c0000,012c0000,012c0000,no,UNKNOWN,keep base,static
+0x1540,4,4,0x3010607c,w4_gain_1540,"u16 lo 0x8040, u16 hi bit15 | same value as 0x153a",[32832 672 1],[32832 678 1],[32832 700 1],yes,INFERRED,AE: with ISO (or hold),hi & 0xfff = 0x153a
+0x1544,28,4,0x30106080,w4_static2,static block,sha1:a732f2a2b5,sha1:a732f2a2b5,sha1:a732f2a2b5,no,UNKNOWN,keep base,
+0x15b8,4,4,0x301060f4,w4_15b8,u32 = 1,00000001,00000001,00000001,no,UNKNOWN,keep base,
+0x15c0,4,5,0x30107004,w5_15c0,u32 = 1,00000001,00000001,00000001,no,UNKNOWN,keep base,
+0x15dc,4,5,0x30107020,w5_15dc,u32 = 0x4040,00004040,00004040,00004040,no,UNKNOWN,keep base,
+0x15fc,56,5,0x30107040,w5_bank0,"56 B record (bank 0 at 0x15fc, bank 1 at 0x163c)",sha1:7c830f6d2b,sha1:154e6d7a24,sha1:e514f8da02,yes,VERIFIED,see the fields below,"the two banks are identical in every slot except the u8 at +0x33; byte ramp 48,50,..,64 at +1..+9"
+0x160a,2,5,0x3010704e,w5_bank0_iso_u16,u16,92,92,96,yes,INFERRED,AE: with ISO (or hold),"92 at ISO 245/256 (day), 96 at ISO 100 (night) = PQBin per-ISO table isp+0x1ad64 (or +0x1ad84) linear in ISO"
+0x161b,1,5,0x3010705f,w5_bank0_iso_u8,u8,92,92,96,yes,INFERRED,AE: with ISO (or hold),same value as the u16 above
+0x161c,4,5,0x30107060,w5_bank0_bit16,u32 0x4001c820 / 0x4000c820,1,0,0,yes,UNKNOWN,AE?,"bit16 = 1 only in phase A (ISO 256), 0 in B and C"
+0x162f,1,5,0x30107073,w5_bank0_u8_162f,u8,2,1,1,yes,UNKNOWN,AE?,"2 in phase A, 1 in B and C"
+0x163c,56,5,0x30107080,w5_bank1,"56 B record (bank 0 at 0x15fc, bank 1 at 0x163c)",sha1:0113f69a3a,sha1:b79c6d77d6,sha1:d982338614,yes,VERIFIED,see the fields below,"the two banks are identical in every slot except the u8 at +0x33; byte ramp 48,50,..,64 at +1..+9"
+0x164a,2,5,0x3010708e,w5_bank1_iso_u16,u16,92,92,96,yes,INFERRED,AE: with ISO (or hold),"92 at ISO 245/256 (day), 96 at ISO 100 (night) = PQBin per-ISO table isp+0x1ad64 (or +0x1ad84) linear in ISO"
+0x165b,1,5,0x3010709f,w5_bank1_iso_u8,u8,92,92,96,yes,INFERRED,AE: with ISO (or hold),same value as the u16 above
+0x165c,4,5,0x301070a0,w5_bank1_bit16,u32 0x4001c820 / 0x4000c820,1,0,0,yes,UNKNOWN,AE?,"bit16 = 1 only in phase A (ISO 256), 0 in B and C"
+0x166f,1,5,0x301070b3,w5_bank1_u8_166f,u8,5,4,4,yes,UNKNOWN,AE?,"5 in phase A, 4 in B and C"
+0x1674,228,6,0x30108000,w6_static,static block (0x40-byte table of 0x40 at 0x16f4..0x1757),sha1:9ebb72c245,sha1:9ebb72c245,sha1:9ebb72c245,no,UNKNOWN,keep base,window 6 (0x30108000)
+0x1758,4,,,flag_1758,u32 = 1,00000001,00000001,00000001,no,UNKNOWN,keep base,outside every DMA window
+0x1858,4,,,frame_no,u32,3097,9428,6427,yes,VERIFIED,counter: every frame,+1 per slot written; = FE+0x08 of the newest slot; start of the 64-byte statistics attribute
+0x1860,4,,,zone_rows_cols,"u16 rows, u16 cols",[8 12],[8 12],[8 12],no,VERIFIED,keep base,"8, 12 = text AAC row/col_num"
+0x1864,4,,,zone_w_h,"u16 zone width, u16 zone height",[192 216],[192 216],[192 216],no,VERIFIED,keep base,"192, 216 = text AAC zone_width/height"
+0x1868,46,,,zone_grid,"u16 y[9], u16 x[13], u8 status",sha1:dab19d54aa,sha1:dab19d54aa,sha1:dab19d54aa,no,VERIFIED,keep base,"y 0..1728 step 216, x 0..2304 step 192; copied by the kernel to stat+0x1620"
+0x1898,4,,,sync_valid,u32 != 0,00000001,00000001,00000001,no,VERIFIED,keep 1,= 1
+0x189c,16,,,sync_hdr,"u32 bus type, i2c dev, cfg_to_valid_delay_max, reg_num",[0 0 3 6],[0 0 3 6],[0 0 3 6],no,VERIFIED,keep base,"0 (I2C), 0, 3, 6"
+0x18ac,32,,,sync_rec0_3101,"8 x u32: update, delay_frame_num 2, cfg_pos 0, dev_addr 0x60, reg_addr, addr_bytes 2, data (+0x18), data_bytes 1",[0 0xc5],[0 0xc5],[0 0xed],yes,VERIFIED,AE: every frame (data; update=1 only if changed),"exposure lines low; value shown = [update, data]"
+0x18cc,32,,,sync_rec1_3100,"8 x u32: update, delay_frame_num 2, cfg_pos 0, dev_addr 0x60, reg_addr, addr_bytes 2, data (+0x18), data_bytes 1",[0 0x08],[0 0x08],[0 0x02],yes,VERIFIED,AE: every frame (data; update=1 only if changed),"exposure lines high; value shown = [update, data]"
+0x18ec,32,,,sync_rec2_4007,"8 x u32: update, delay_frame_num 2, cfg_pos 0, dev_addr 0x60, reg_addr, addr_bytes 2, data (+0x18), data_bytes 1",[0 0xc4],[0 0xc4],[0 0x78],yes,VERIFIED,AE: every frame (data; update=1 only if changed),"0x78 if 200<lines<VTS-200 else 0xC4; value shown = [update, data]"
+0x190c,32,,,sync_rec3_3102,"8 x u32: update, delay_frame_num 2, cfg_pos 0, dev_addr 0x60, reg_addr, addr_bytes 2, data (+0x18), data_bytes 1",[0 0x29],[0 0x27],[0 0x00],yes,VERIFIED,AE: every frame (data; update=1 only if changed),"analog gain code; value shown = [update, data]"
+0x192c,32,,,sync_rec4_401d,"8 x u32: update, delay_frame_num 2, cfg_pos 0, dev_addr 0x60, reg_addr, addr_bytes 2, data (+0x18), data_bytes 1",[0 0xa7],[0 0xa7],[0 0xa0],yes,VERIFIED,AE: every frame (data; update=1 only if changed),"0xA7 if code>31 else 0xA0; value shown = [update, data]"
+0x194c,32,,,sync_rec5_4003,"8 x u32: update, delay_frame_num 2, cfg_pos 0, dev_addr 0x60, reg_addr, addr_bytes 2, data (+0x18), data_bytes 1",[0 0x0a],[0 0x0a],[0 0x0b],yes,VERIFIED,AE: every frame (data; update=1 only if changed),"0x0A if code>31 else 0x0B; value shown = [update, data]"
+0x196c,1856,,,sync_rec_unused,zero (records 6..63),zero,zero,zero,no,VERIFIED,keep 0,
+0x20ac,16,,,sync_isp_dgain,"4 x u32 (u16 value, 4096 = 1.0) = sync block +0x814..+0x820 (R, Gr, Gb, B: INFERRED)",[4096 4096 4096 4096],[4112 4112 4112 4112],[4160 4160 4160 4160],yes,VERIFIED,AE: every frame,= text DGN isp_dgain_*; kernel copies them to 0x38c/0x390 of the slot it DMAs
+0x20c8,4,,,ae_iso,u32,256,245,101,yes,VERIFIED,AE (copy),= text AE iso
+0x20cc,4,,,ae_int_time_us,u32,49888,49888,16644,yes,VERIFIED,AE (copy),= trunc(lines * 22.222 us) = text AE int_time
+0x20dc,4,,,ae_isp_dgain,"u32, 4096 = 1.0",4096,4112,4160,yes,VERIFIED,AE (copy),= 0x20ac
+0x20f4,4,,,ae_again,"u32, 1024 = 1.0",2624,2496,1024,yes,VERIFIED,AE (copy),= MIS4001 table(gain code) = text AE again
+0x20f8,4,,,ae_dgain,"u32, 1024 = 1.0",1024,1024,1024,no,VERIFIED,keep 1024,"sensor digital gain, always 1024"
+0x210c,4,,,flag_210c,u32 = 1,00000001,00000001,00000001,no,UNKNOWN,keep base,
+0x2114,4,,,flag_2114,u32 = 1,00000001,00000001,00000001,no,UNKNOWN,keep base,
+0x2120,4,,,frame_no_plus1,u32,3098,9429,6428,yes,VERIFIED,counter: every frame,= BE+0x1858 + 1 in all 90 slots
+0x2124,4,,,gamma_enable,u32,1,1,1,no,VERIFIED,keep 1,= 1 (kernel loads the LUT when != 0)
+0x2128,514,,,gamma_lut,"257 x u16, 12 bit",[0 206 314 396 465 527 ... 4079 4087 4095] (257),[0 206 314 396 465 527 ... 4079 4087 4095] (257),[0 58 115 172 228 284 ... 4077 4086 4095] (257),yes,VERIFIED,day/night switch,"= PQBin 1025-node gamma at nodes 0,4,..,1024; day curve in A/C, night curve in B"

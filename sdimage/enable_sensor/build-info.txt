@@ -1,0 +1,6 @@
+enable_sensor (cctv-sd) built from enable_sensor.c sha256 198f8a7429097524eede3160db7555220957f408f341e95de9e24cfd5bd80180
+compiler: zig 0.17.1 (ziglang 0.17.1 wheel sha256 ea6cc5d87b033cf0aedfbc8f9549a908cae6c50ac31f1698188fa48a74524b54)
+libc: musl 1.2.5 as bundled with zig (start-up code only), static
+flags: -target arm-linux-musleabihf -mcpu=cortex_a7 -marm -Os -static -s -fno-stack-protector -fomit-frame-pointer -fno-unwind-tables -fno-asynchronous-unwind-tables -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--build-id=none -Wall -Wextra -Werror
+size: 3364 bytes
+sha256: c1253dab96d23e675e0705d4b10b12b6f03dac303ba6088695eeff166866806b

@@ -1,0 +1,234 @@
+{
+ "inputs": {
+  "xmtrace.bin": "eba49c06bc613d61c1126ad1737424e9d40f140abd89f22ca484728e6ff7696e",
+  "main-current": "5a3e2e8649802e3f7d5e5701e5fa511945049272cce0c4ba2d4d2c5919af98d2",
+  "decoder_snapshot_sha256": "83a2a19286e2791a569d7d46572480143e7cdb10e7390cc4c2cde3378fd638d8",
+  "decoded_run3.json": "978fffb9fe2805f1cfa32be1c719b9648b034589c99ab0ab539c62f7a1cbd0af"
+ },
+ "trace": {
+  "tracer": "xmtrace 1.1",
+  "pid": 774,
+  "records": 11100,
+  "t0_realtime_utc": "2026-11-29T14:14:08.663604",
+  "t0_monotonic_ns": 84982437436,
+  "span_s": 506.146908884,
+  "problems": []
+ },
+ "irctl": [
+  {
+   "t": 0.001291358,
+   "action": "armed",
+   "old": 0,
+   "new": 0,
+   "state": 0,
+   "algo_state": 0
+  },
+  {
+   "t": 233.112198521,
+   "action": "set",
+   "old": 0,
+   "new": 2,
+   "state": 0,
+   "algo_state": 0
+  },
+  {
+   "t": 234.112970285,
+   "action": "reached",
+   "old": 2,
+   "new": 2,
+   "state": 1,
+   "algo_state": 0
+  },
+  {
+   "t": 356.199539793,
+   "action": "set",
+   "old": 2,
+   "new": 0,
+   "state": 1,
+   "algo_state": 1
+  },
+  {
+   "t": 358.201695765,
+   "action": "mark",
+   "old": 0,
+   "new": 0,
+   "state": 0,
+   "algo_state": 1
+  }
+ ],
+ "motor_ir_writes": [
+  {
+   "t": 35.919893337,
+   "cmd": "6 0",
+   "write_dur_ms": 13.706606
+  },
+  {
+   "t": 233.194312774,
+   "cmd": "6 1",
+   "write_dur_ms": 13.495792
+  },
+  {
+   "t": 360.195316805,
+   "cmd": "6 0",
+   "write_dur_ms": 12.332851
+  }
+ ],
+ "pqbin_fopen": [
+  {
+   "t": 35.933819129,
+   "path": "/mnt/data/PQBin_day_mis4001_60HZ.bin"
+  },
+  {
+   "t": 233.20800386,
+   "path": "/mnt/data/PQBin_night_mis4001_60HZ.bin"
+  },
+  {
+   "t": 360.20791409,
+   "path": "/mnt/data/PQBin_day_mis4001_60HZ.bin"
+  }
+ ],
+ "sys_8004590e": [
+  {
+   "t": 35.934569853,
+   "dur_ms": 0.048868,
+   "out": "01000000"
+  },
+  {
+   "t": 233.226169652,
+   "dur_ms": 2.329412,
+   "out": "01000000"
+  },
+  {
+   "t": 360.208782416,
+   "dur_ms": 0.057059,
+   "out": "01000000"
+  }
+ ],
+ "dn_phases": {
+  "A-DAY": {
+   "ticks": 1973,
+   "t_first": 35.9362,
+   "t_last": 233.0944,
+   "avg_luma": [
+    40.0,
+    55.0,
+    66.0
+   ],
+   "RG": [
+    0.56,
+    0.58,
+    0.61
+   ],
+   "BG": [
+    0.46,
+    0.49,
+    0.5
+   ],
+   "diff": [
+    0.06,
+    0.09,
+    0.15
+   ],
+   "dark_ticks": 0,
+   "bright_ticks": 1696,
+   "very_dark_ticks": 0,
+   "condition_ticks": 0,
+   "max_night_cnt": 0,
+   "max_day_cnt": 0
+  },
+  "C-NIGHT": {
+   "ticks": 40,
+   "t_first": 356.2947,
+   "t_last": 360.1949,
+   "avg_luma": [
+    18.0,
+    18.0,
+    18.0
+   ],
+   "RG": [
+    0.91,
+    0.92,
+    0.92
+   ],
+   "BG": [
+    0.75,
+    0.76,
+    0.76
+   ],
+   "diff": [
+    0.16,
+    0.16,
+    0.16
+   ],
+   "dark_ticks": 40,
+   "bright_ticks": 0,
+   "very_dark_ticks": 0,
+   "condition_ticks": 40,
+   "max_night_cnt": 0,
+   "max_day_cnt": 39
+  },
+  "C-DAY": {
+   "ticks": 1453,
+   "t_first": 360.2939,
+   "t_last": 505.4952,
+   "avg_luma": [
+    7.0,
+    55.0,
+    100.0
+   ],
+   "RG": [
+    0.56,
+    0.57,
+    0.72
+   ],
+   "BG": [
+    0.47,
+    0.48,
+    0.5
+   ],
+   "diff": [
+    0.07,
+    0.08,
+    0.22
+   ],
+   "dark_ticks": 8,
+   "bright_ticks": 1444,
+   "very_dark_ticks": 0,
+   "condition_ticks": 0,
+   "max_night_cnt": 0,
+   "max_day_cnt": 0
+  }
+ },
+ "dn_rule_simulation": {
+  "ticks": 3466,
+  "counter_mismatches": 0,
+  "flag_mismatches": 0,
+  "ratio_mismatches": 0
+ },
+ "buffered_stdout_lines": {
+  "[DN] >>> switch to DAY (close IR + IR-cut)": {
+   "placed_t_trace_s": [
+    360.194916805,
+    360.195316805
+   ],
+   "evidence": "stdout order (after import 2, before import 3) + code order 0x19ed0..0x19f10 (puts, then the switch callback)"
+  },
+  "import bin data success! x3 (one per import; PQBin fopen t of the 3 imports)": [
+   35.933819129,
+   233.20800386,
+   360.20791409
+  ]
+ },
+ "bringup_differences_vs_run1": [
+  "no PT end-stop calibration thread (/tmp/booted exists: app logs 'Device is warm booted.'); no popen ps|grep start_led; everything 14.09 s earlier",
+  "main thread opens /dev/stepper0/1 after the GPIO set-up (0.925 s) instead of before the calibration (1.026 s); no post-calibration position reads",
+  "ISP_OPEN_PIPE +173 (uninitialised padding byte) 0xfc -> 0xd8",
+  "VENC chn 0 SET_CHN_ATTR +80 max bit rate 4096 -> 3072",
+  "VENC chn 0/1 final SET_RC_PARAM +236 min QP 22 -> 26, +240 max I QP 36 -> 40, +244 min I QP 20 -> 26; kernel-returned +252 0xbf9256c3 -> 0xbf9156c3, +268 0xbf98dea1 -> 0xbf97dea1",
+  "swann_config.dat first opened by the media thread during VENC set-up (31.115 s) instead of by the calibration thread (14.042 s)",
+  "/proc entry names xmcl.774 / svp_774",
+  "OSD font rendering ~50 ms faster (RGN_CREATE handles 0 and 3), so the stream loop starts 47.5 ms earlier relative to the sensor probe",
+  "start-up prompt /mnt/data/ready4pairing.pcm missing (ENOENT): no ACOMM user ring, speaker amp GPIO 17 on 2.50 s instead of 3.39 s",
+  "the vendor Wi-Fi SSID scan took 0.25 s instead of 1.15 s, so the start-up DAY set came 0.91 s earlier relative to the probe"
+ ]
+}
