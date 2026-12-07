@@ -34,7 +34,7 @@ Local-only, cloud-free firmware, tools, and open-source media/ISP stack for the 
 | `sdimage/` | Core firmware: `onvif/` (`onvifd.c` ONVIF + REST + NVR adoption + PTZ), `vf/` (vendor-free `vf-capture` + `vf-rtspd`), `kmod/` (GPL `gpio_driver.ko` + `motor.ko`), `overlay/` (init scripts), `tools-c/`, `enable_sensor/`, `libs/`, `wpa/` |
 | `webapp/on_camera/` | Web UI `v0.10` (`index_v09.html`, `setup_v09.html`), `cctv_mediad.c` (MSE fMP4 video / PCMU audio / 2-way talk), `onvifd-nonvendor-api.diff`, offline Swagger/OpenAPI (`openapi.json`, `docs_v010.html`, `gen_openapi.py`), `build_v010_rootfs.sh`, full test suite |
 | `webapp/tlsd/` | `cctv-tlsd` — self-generated ECDSA P-256 Root CA + IP/mDNS SAN leaf HTTPS+WSS multiplexer (`:443`, `/ca.crt`, mbedTLS 3.6.3 LTS) |
-| `webapp/qr_setup/` | `vf-qrsetup` (AP-mode camera-lens Wi-Fi QR scanner), `cctv-speak` + 3 spoken voice prompts (`voice/*.ulaw`), `S98qrsetup`, OpenWrt LuCI Direction B Wi-Fi QR widget (`luci_camnet_qr.js`) |
+| `webapp/qr_setup/` | `vf-qrsetup` (AP-mode camera-lens Wi-Fi QR scanner), `cctv-speak` (`--ip <ipv4> --repeat 2`) + 15 spoken voice prompts (`voice/*.ulaw`, including twice-spoken IPv4 digits `ip_is`, `dot`, `d0..d9`), `S98qrsetup`, OpenWrt LuCI Direction B Wi-Fi QR widget (`luci_camnet_qr.js`) |
 | `webapp/raw_isp/` | 1-click zero-ISP MIS4001 raw Bayer capture (`cam/cam_rawcap.c`, `cam/rawisp-ctl`) + PC Open-ISP decode web server (`pc/raw_server.py`, port `8090`) |
 | `webapp/ab_ota/` | Brick-proof `7,552 KiB` A/B read-only SquashFS `stage1-ab.sq` (`ab_init.c`) + Wi-Fi OTA writer (`cctv_ota.c`, `S99ab-commit`) |
 | `sdflash/` | Stock U-Boot `lsupdate` SD-card flasher builder (`make_sd_update.py`), verifier (`check_sd_update.py`), U-Boot ARM emulator (`emulate/`), format spec (`LSUPDATE_FORMAT.md`) |
@@ -99,7 +99,7 @@ After factory reset (blue LED blinking), the camera speaks out of its built-in s
 1. **"Setup mode."** — hotspot `CCTV-Setup-XXXX` (`http://192.168.4.1/setup`) is up.
 2. **"Looking for Q R code."** — the lens QR scanner (`vf-qrsetup`) is active.
 3. Hold a standard Wi-Fi QR code (`WIFI:T:WPA;S:<SSID>;P:<PASSWORD>;;`) **15–40 cm** in front of the lens (for example from Android/iPhone Wi-Fi Share, or from an OpenWrt router LuCI screen using `webapp/qr_setup/luci_camnet_qr.js`).
-4. Within 2–5 seconds, the camera joins your Wi-Fi, speaks **"Connected. Setup success."**, and immediately starts video, audio, talkback, ONVIF, RTSP, Web UI, HTTPS, and Swagger!
+4. Within 2–5 seconds, the camera joins your Wi-Fi, speaks **"Connected. Setup success."**, speaks its assigned IPv4 address **twice** via `cctv-speak --ip <ipv4> --repeat 2` (so you can immediately reach the Web UI without checking your router DHCP table), and starts video, audio, talkback, ONVIF, RTSP, Web UI, HTTPS, and Swagger!
    *(Prefer phone setup? Join Wi-Fi `CCTV-Setup-XXXX` and open `http://192.168.4.1/setup`.)*
 
 ### Using the Camera
@@ -113,7 +113,8 @@ After factory reset (blue LED blinking), the camera speaks out of its built-in s
   - Interactive offline UI: `https://<camera-ip>/docs` (or `/swagger`)
   - OpenAPI 3.0.3 JSON: `https://<camera-ip>/openapi.json` (29 paths, 34 unique `operationId`s)
   - Note for AI/scripts: Every `POST /api/*` requires header `X-CCTV-Request: 1`.
-- **NVR-Managed Adoption Mode**:
+- **NVR-Managed Adoption & Local DVR Event Integration**:
+  - Pairs cleanly with **Linksys E8350/E8400 OpenWrt CCTV NVR** (`linksys-e8350-NVR`) on an air-gapped Camera LAN (`10.10.20.0/24`) for MediaMTX recording, single-stream deduplication, Fleet OTA, and OpenAPI/ONVIF event capture.
   - Unauthenticated discovery: `GET http://<camera-ip>/api/adopt/info`
   - Adopt & IP-lock to NVR:
     ```bash
