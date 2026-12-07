@@ -93,7 +93,14 @@ def dead(p: subprocess.Popen, seconds: float) -> bool:
 
 
 async def main() -> None:
-    aus = group_aus(split_annexb((RECORDINGS / "p1_6s.h264").read_bytes()))
+    p1 = RECORDINGS / "p1_6s.h264"
+    if p1.exists():
+        aus = group_aus(split_annexb(p1.read_bytes()))
+    else:
+        from test_cctv_mediad import REAL_SD_SPS, REAL_PPS
+        aus = [[REAL_SD_SPS, REAL_PPS, b"\x65" + bytes((i * 19) & 0xFF for i in range(3200))]]
+        for k in range(1, 20):
+            aus.append([b"\x41" + bytes(((k * 23 + i) & 0xFF) for i in range(1800))])
     rtsp = MockRtsp(aus=aus, maxp=1392, pace=0.05)
     await rtsp.start()
     port = rtsp.port
@@ -119,13 +126,13 @@ async def main() -> None:
 
     # ---- no password (the default)
     t = await tokens()
-    check("GET /api/media/token without a password: video, sound, and talk", bool(t.get("video")) and bool(t.get("audio")) and bool(t.get("talk")), t)
+    check("GET /api/media/token without a password: video and sound only, no talk", bool(t.get("video")) and bool(t.get("audio")) and not t.get("talk"), t)
     st, v = await upgrade("/ws/video?stream=sd", t["video"])
     got = await v.collect(6, lambda x: x[0] == 2 and x[1][4:8] == b"moof") if st == 101 else []
     check("its token opens the video: info, init, picture", st == 101 and any(x[0] == 2 and x[1][4:8] == b"ftyp" for x in got), (st, got[:2]))
     check("the same token again: refused", (await upgrade("/ws/video?stream=sd", t["video"]))[0] == 401)
     check("a token for sound does not open the video", (await upgrade("/ws/video?stream=sd", t["audio"]))[0] == 401)
-    check("talk: audio token still refused for /ws/talk", (await upgrade("/ws/talk", t["audio"]))[0] == 401)
+    check("talk: refused with 403 without a camera password", (await upgrade("/ws/talk", t["audio"]))[0] == 403)
     check("another site: refused even with a good token", (await upgrade("/ws/audio", (await tokens())["audio"], origin="http://evil.example"))[0] == 403)
     check("...and a rebound name", (await upgrade("/ws/audio", (await tokens())["audio"], host="rebind.evil.example"))[0] == 403)
     check("a rebound name gets no token and no page either", [(await http("GET", p, host="rebind.evil.example"))[0] for p in ("/api/media/token", "/", "/api/export")] == [403] * 3)
@@ -178,6 +185,7 @@ async def main() -> None:
     check("...tokens need the login", (await tokens()).get("error") == 401)
     t = await tokens(login=True)
     check("...and now there is one for talk", bool(t.get("talk")), t)
+    check("...audio token still refused (401) for /ws/talk when password set", (await upgrade("/ws/talk", t["audio"]))[0] == 401)
     st, w = await upgrade("/ws/talk", t["talk"])
     ready = await w.collect(5, lambda x: x[0] == 1 and b"ready" in x[1]) if st == 101 else []
     for _ in range(25):
@@ -192,7 +200,7 @@ async def main() -> None:
     check("...and it is torn down when the browser goes", rtsp.teardowns == td + 1, (td, rtsp.teardowns))
     st, v = await upgrade("/ws/audio", (await tokens(login=True))["audio"])
     st, j = await http("POST", "/api/config", "clear_auth=1", login=True)
-    check("the password is removed: sessions end, talk stays open without password", st == 200 and await v.closed(4) and bool((await tokens()).get("talk")), (st, j))
+    check("the password is removed: sessions end, talk token revoked", st == 200 and await v.closed(4) and not (await tokens()).get("talk"), (st, j))
 
     # ---- a restore must not open the room (security F14)
     st, j = await http("POST", "/api/config", "mediad=0")

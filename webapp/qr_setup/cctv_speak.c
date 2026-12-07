@@ -368,7 +368,7 @@ static int play_ao_pcm(const uint8_t *pcm, size_t pcm_bytes, int gain_db) {
     static const uint8_t silence[320] = { 0 };
     size_t total_tx = pcm_bytes + 9u * sizeof silence;
     size_t sent = 0;
-    uint64_t deadline = now_ms() + 15000ULL;
+    uint64_t deadline = now_ms() + 15000ULL + (uint64_t)(pcm_bytes / 16u);
 
     while (sent < total_tx && !g_stop && now_ms() < deadline) {
         uint32_t chunk = 320;
@@ -442,28 +442,119 @@ cleanup:
     return ret;
 }
 
+static int append_pcm_buf(uint8_t **dst, size_t *len, size_t *cap, const uint8_t *src, size_t n) {
+    if (n == 0) return 0;
+    if (*len + n > *cap) {
+        size_t ncap = (*cap ? *cap * 2u : 32768u);
+        while (ncap < *len + n) ncap *= 2u;
+        if (ncap > 2u * 1024u * 1024u) return -1;
+        uint8_t *nb = realloc(*dst, ncap);
+        if (!nb) return -1;
+        *dst = nb;
+        *cap = ncap;
+    }
+    if (src) memcpy(*dst + *len, src, n);
+    else memset(*dst + *len, 0, n);
+    *len += n;
+    return 0;
+}
+
+static int valid_ipv4(const char *s) {
+    if (!s || !*s) return 0;
+    int dots = 0, val = 0, digs = 0;
+    for (const char *p = s; ; p++) {
+        if (*p >= '0' && *p <= '9') {
+            val = val * 10 + (*p - '0');
+            if (++digs > 3 || val > 255) return 0;
+        } else if (*p == '.' || *p == '\0') {
+            if (digs == 0) return 0;
+            if (*p == '.') {
+                if (++dots > 3) return 0;
+                val = 0; digs = 0;
+            } else {
+                return dots == 3;
+            }
+        } else {
+            return 0;
+        }
+    }
+}
+
+static uint8_t *build_ip_pcm(const char *ip, const char *voice_dir, int repeat, size_t *out_bytes) {
+    if (!valid_ipv4(ip)) {
+        fprintf(stderr, "cctv-speak: invalid IPv4 address: %s\n", ip ? ip : "(null)");
+        return NULL;
+    }
+    if (repeat < 1) repeat = 1;
+    if (repeat > 3) repeat = 3;
+
+    uint8_t *buf = NULL;
+    size_t len = 0, cap = 0;
+    char path[256];
+
+    for (int rep = 0; rep < repeat; rep++) {
+        if (rep > 0) {
+            /* 360 ms pause between repetitions (8 kHz * 2 B/sample * 0.36 s = 5760 B) */
+            if (append_pcm_buf(&buf, &len, &cap, NULL, 5760u) != 0) goto fail;
+        }
+        snprintf(path, sizeof path, "%s/ip_is.ulaw", voice_dir);
+        if (access(path, R_OK) == 0) {
+            size_t pb = 0;
+            uint8_t *p = load_pcm_s16(path, 0, 1, &pb);
+            if (p) {
+                int rc = append_pcm_buf(&buf, &len, &cap, p, pb);
+                free(p);
+                if (rc != 0) goto fail;
+                if (append_pcm_buf(&buf, &len, &cap, NULL, 1280u) != 0) goto fail; /* 80 ms gap */
+            }
+        }
+        for (const char *c = ip; *c; c++) {
+            if (*c == '.') snprintf(path, sizeof path, "%s/dot.ulaw", voice_dir);
+            else snprintf(path, sizeof path, "%s/d%c.ulaw", voice_dir, *c);
+            size_t pb = 0;
+            uint8_t *p = load_pcm_s16(path, 0, 1, &pb);
+            if (!p) goto fail;
+            int rc = append_pcm_buf(&buf, &len, &cap, p, pb);
+            free(p);
+            if (rc != 0) goto fail;
+            /* 40 ms inter-token gap (640 B); slightly longer 80 ms after 'dot' */
+            if (append_pcm_buf(&buf, &len, &cap, NULL, (*c == '.') ? 1280u : 640u) != 0) goto fail;
+        }
+    }
+    *out_bytes = len;
+    return buf;
+fail:
+    free(buf);
+    return NULL;
+}
+
 int main(int argc, char **argv) {
-    int force = 0, dry_run = 0, force_pcm = 0, force_ulaw = 0, gain_db = 0;
+    int force = 0, dry_run = 0, force_pcm = 0, force_ulaw = 0, gain_db = 0, repeat = 2;
     const char *file = NULL;
+    const char *ip_str = NULL;
+    const char *voice_dir = "/usr/share/cctv/voice";
 
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--force")) force = 1;
         else if (!strcmp(argv[i], "--dry-run")) dry_run = 1;
         else if (!strcmp(argv[i], "--pcm")) force_pcm = 1;
         else if (!strcmp(argv[i], "--ulaw")) force_ulaw = 1;
+        else if (!strcmp(argv[i], "--ip") && i + 1 < argc) ip_str = argv[++i];
+        else if (!strcmp(argv[i], "--voice-dir") && i + 1 < argc) voice_dir = argv[++i];
+        else if (!strcmp(argv[i], "--repeat") && i + 1 < argc) repeat = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--gain") && i + 1 < argc) {
             gain_db = atoi(argv[++i]);
             if (gain_db < -40) gain_db = -40;
             if (gain_db > 12)  gain_db = 12;
         } else if (argv[i][0] == '-') {
-            fprintf(stderr, "Usage: cctv-speak [--gain dB] [--pcm|--ulaw] [--dry-run] [--force] <file>\n");
+            fprintf(stderr, "Usage: cctv-speak [--gain dB] [--pcm|--ulaw] [--dry-run] [--force] (<file> | --ip <ipv4> [--repeat N] [--voice-dir DIR])\n");
             return 2;
         } else {
             file = argv[i];
         }
     }
-    if (!file) {
-        fprintf(stderr, "Usage: cctv-speak [--gain dB] [--pcm|--ulaw] [--dry-run] [--force] <file>\n");
+    if (!file && !ip_str) {
+        fprintf(stderr, "Usage: cctv-speak [--gain dB] [--pcm|--ulaw] [--dry-run] [--force] (<file> | --ip <ipv4> [--repeat N] [--voice-dir DIR])\n");
         return 2;
     }
 
@@ -471,7 +562,9 @@ int main(int argc, char **argv) {
     signal(SIGTERM, on_sig);
 
     size_t pcm_bytes = 0;
-    uint8_t *pcm = load_pcm_s16(file, force_pcm, force_ulaw, &pcm_bytes);
+    uint8_t *pcm = ip_str
+        ? build_ip_pcm(ip_str, voice_dir, repeat, &pcm_bytes)
+        : load_pcm_s16(file, force_pcm, force_ulaw, &pcm_bytes);
     if (!pcm || pcm_bytes == 0) { free(pcm); return 1; }
 
     if (dry_run) {
@@ -483,7 +576,7 @@ int main(int argc, char **argv) {
             if (a > peak) peak = a;
         }
         printf("cctv-speak dry-run OK: %s -> %zu PCM bytes (%.2f s @ 8kHz), peak=%d, gain=%d dB\n",
-               file, pcm_bytes, (double)n / 8000.0, peak, gain_db);
+               ip_str ? ip_str : file, pcm_bytes, (double)n / 8000.0, peak, gain_db);
         free(pcm);
         return 0;
     }

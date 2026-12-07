@@ -76,11 +76,28 @@ associated() {      # joined to the router: wpa_state=COMPLETED with its bssid (
   esac
   WPA_LINK=; return 1
 }
-has_ip()     { ifconfig $IF 2>/dev/null | grep -q "inet addr"; }
+has_ip()     { ifconfig $IF 2>/dev/null | grep -Fq "inet addr"; }
+cur_ip()     { ifconfig $IF 2>/dev/null | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p' | sed -n '1p'; }
+SPOKEN_IP=
+speak_station_ip() {
+  [ "$(conf speak_ip)" = 0 ] && return 0
+  [ -x /usr/libexec/cctv/cctv-speak ] && [ -f /usr/share/cctv/voice/d0.ulaw ] || return 0
+  ip=$(cur_ip)
+  case "$ip" in
+    ""|0.0.0.0|169.254.*|192.168.4.1) return 0 ;;
+  esac
+  [ "$ip" = "$SPOKEN_IP" ] && return 0
+  SPOKEN_IP="$ip"
+  log "speaking station IPv4 twice: $ip"
+  /usr/libexec/cctv/cctv-speak --ip "$ip" --repeat 2 </dev/null >/dev/null 2>&1 &
+}
 gw_reachable() {   # ARP-level check: routers that ignore ping still answer ARP
   g=$(cat /tmp/gateway 2>/dev/null); [ -n "$g" ] || return 1
   ping -c 1 -W 2 "$g" >/dev/null 2>&1 && return 0
-  grep -q "^$g .* 0x2 " /proc/net/arp
+  while read ip _ fl _; do
+    [ "$ip" = "$g" ] && [ "$fl" = "0x2" ] && return 0
+  done < /proc/net/arp
+  return 1
 }
 
 # Router health, every station-loop pass (10 s): one ping, a 30-result history (5 minutes) for
@@ -92,7 +109,7 @@ ping_router() {
   t=$(ping -c 1 -W 2 "$g" 2>/dev/null | sed -n 's/.*time=\([0-9.]*\) *ms.*/\1/p' | sed -n '1p')
   if [ -n "$t" ]; then PING_OK_EVER=1; PING_FAILS=0; PING_LOSSES=0; r=1; else PING_FAILS=$((PING_FAILS + 1)); r=0; t=-; fi
   PING_HIST="$PING_HIST$r"
-  [ ${#PING_HIST} -gt 30 ] && PING_HIST=${PING_HIST:1}
+  [ ${#PING_HIST} -gt 30 ] && PING_HIST=${PING_HIST#?}
   lost=$(printf %s "$PING_HIST" | tr -cd 0 | wc -c)
   echo "gateway=$g last_ms=$t sent=${#PING_HIST} lost=$lost fails_in_row=$PING_FAILS answered_before=${PING_OK_EVER:-0}" > /tmp/net_ping
 }
@@ -128,23 +145,28 @@ stop_all() {
 wpa_start() {      # $1 = wpa.conf to use
   WPA_LINK=; WPA_MISS=          # a new wpa_supplicant has joined nothing yet
   killall wpa_supplicant 2>/dev/null; sleep 1
-  { echo "ctrl_interface=/var/run/wpa_supplicant"; grep -v '^ctrl_interface=' "$1"; } > /tmp/wpa.conf
-  chmod 600 /tmp/wpa.conf
+  mkdir -p /run/net
+  chmod 700 /run/net
+  rm -f /run/net/wpa.conf
+  ( umask 077; { echo "ctrl_interface=/var/run/wpa_supplicant"; grep -v '^ctrl_interface=' "$1"; } > /run/net/wpa.conf )
+  chmod 600 /run/net/wpa.conf
   ifconfig $IF up
-  wpa_supplicant -B -D nl80211 -i $IF -c /tmp/wpa.conf >/dev/null 2>&1 || \
-    wpa_supplicant -B -D wext -i $IF -c /tmp/wpa.conf >/dev/null 2>&1
+  wpa_supplicant -B -D nl80211 -i $IF -c /run/net/wpa.conf >/dev/null 2>&1 || \
+    wpa_supplicant -B -D wext -i $IF -c /run/net/wpa.conf >/dev/null 2>&1
 }
 
 ip_start() {       # DHCP or fixed address, per camera.conf
   killall udhcpc 2>/dev/null
   hostname "$(name)"
   if [ "$(conf net_mode)" = static ] && [ -z "$STATIC_FAILED" ]; then
+    gw=$(conf gw); dns=$(conf dns)
     ifconfig $IF "$(conf ip)" netmask "$(conf mask)" up
-    echo "$(conf gw)" > /tmp/gateway
-    echo "$(conf dns)" > /tmp/dns
+    echo "$gw" > /tmp/gateway
+    echo "$dns" > /tmp/dns
+    : > /etc/resolv.conf
     if [ "$(conf internet)" = 1 ]; then
-      busybox route add default gw "$(conf gw)" dev $IF 2>/dev/null
-      echo "nameserver $(conf dns)" > /etc/resolv.conf
+      [ -n "$gw" ] && busybox route add default gw "$gw" dev $IF 2>/dev/null
+      for d in $dns; do [ -n "$d" ] && echo "nameserver $d" >> /etc/resolv.conf; done
     fi
     log "fixed address $(conf ip)"
   else
@@ -180,6 +202,7 @@ try_network() {
     if [ ! -s "$WPA" ] && [ -x /usr/libexec/cctv/cctv-speak ] && [ -f /usr/share/cctv/voice/connected.ulaw ]; then
       /usr/libexec/cctv/cctv-speak /usr/share/cctv/voice/connected.ulaw </dev/null >/dev/null 2>&1 || true
     fi
+    speak_station_ip
     mv $P/wpa.conf.try "$WPA"; chmod 600 "$WPA"; sync
     rm -f /tmp/net_last_error
     log "joined \"$ssid\" - saved"
@@ -204,6 +227,7 @@ station_mode() {
     contain
     if has_ip && associated; then
       state station
+      speak_station_ip
       ping_router
       if [ -n "$PING_OK_EVER" ] && [ $PING_FAILS -ge 18 ]; then
         PING_LOSSES=$((PING_LOSSES + 1))

@@ -153,6 +153,8 @@ def parse_sps(sps_nal: bytes) -> SpsInfo:
 
     width = pic_width_in_mbs * 16 - (crop_left + crop_right) * crop_unit_x
     height = (2 - frame_mbs_only_flag) * pic_height_in_map_units * 16 - (crop_top + crop_bottom) * crop_unit_y
+    if not (1 <= width <= 65535 and 1 <= height <= 65535):
+        raise ValueError(f"Invalid SPS dimensions: {width}x{height}")
     codec = f"avc1.{profile_idc:02x}{constraint_flags:02x}{level_idc:02x}"
     return SpsInfo(
         profile_idc=profile_idc,
@@ -175,8 +177,8 @@ def _fullbox(box_type: bytes, version: int, flags: int, payload: bytes) -> bytes
 
 def build_avcc(sps: bytes, pps: bytes) -> bytes:
     """Build ISO/IEC 14496-15 AVCDecoderConfigurationRecord."""
-    if len(sps) < 4:
-        raise ValueError("SPS too short")
+    if len(sps) < 4 or len(sps) > 65535 or not (0 < len(pps) <= 65535):
+        raise ValueError("Invalid SPS/PPS length")
     profile_idc = sps[1]
     profile_compat = sps[2]
     level_idc = sps[3]

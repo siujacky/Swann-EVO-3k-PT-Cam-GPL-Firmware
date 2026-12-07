@@ -35,7 +35,9 @@ ONVIFD_V08=748dd08c74f6e8c14d26c583ffd738cd9273f83a11ce69a7f1355efdf37ddb11
 Z=$HOME/cctv-zig/bin/python
 
 [ "$("$Z" -m ziglang version)" = 0.17.1 ] || { echo "ERROR: zig 0.17.1 needed"; exit 1; }
-for f in "$BASE" "$RAW" "$QR" "$SPEAK" "$TLSD" "$OTA" "$STAGE1" "$VOICE/setup_mode.ulaw" "$VOICE/looking_qr.ulaw" "$VOICE/connected.ulaw"; do
+for f in "$BASE" "$RAW" "$QR" "$SPEAK" "$TLSD" "$OTA" "$STAGE1" \
+         "$VOICE/setup_mode.ulaw" "$VOICE/looking_qr.ulaw" "$VOICE/connected.ulaw" \
+         "$VOICE/ip_is.ulaw" "$VOICE/dot.ulaw" "$VOICE/d0.ulaw" "$VOICE/d9.ulaw"; do
   [ -f "$f" ] || { echo "ERROR: missing $f"; exit 1; }
 done
 want=$(sed -n 's/^\([0-9a-f]\{32\}\)  rootfs-vftest.sq$/\1/p' "$SD/vf/out/MD5SUMS")
@@ -85,13 +87,14 @@ once() {
   install -m 755 "$QR" "$R/usr/libexec/cctv/vf-qrsetup"
   install -m 755 "$SPEAK" "$R/usr/libexec/cctv/cctv-speak"
   mkdir -p "$R/usr/share/cctv/voice"
-  install -m 644 "$VOICE/setup_mode.ulaw" "$R/usr/share/cctv/voice/setup_mode.ulaw"
-  install -m 644 "$VOICE/looking_qr.ulaw" "$R/usr/share/cctv/voice/looking_qr.ulaw"
-  install -m 644 "$VOICE/connected.ulaw" "$R/usr/share/cctv/voice/connected.ulaw"
+  for vf in setup_mode looking_qr connected ip_is dot d0 d1 d2 d3 d4 d5 d6 d7 d8 d9; do
+    install -m 644 "$VOICE/${vf}.ulaw" "$R/usr/share/cctv/voice/${vf}.ulaw"
+  done
   tr -d '\r' < "$ON/openapi.json" > "$R/usr/share/cctv/openapi.json"; chmod 644 "$R/usr/share/cctv/openapi.json"
   tr -d '\r' < "$ON/docs_v010.html" > "$R/usr/share/cctv/docs.html"; chmod 644 "$R/usr/share/cctv/docs.html"
   python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); assert s.get("openapi")=="3.0.3" and len(s.get("paths",{}))>=25' "$R/usr/share/cctv/openapi.json"
   tr -d '\r' < "$SD/overlay/etc/init.d/S99network" > "$R/etc/init.d/S99network"; chmod 755 "$R/etc/init.d/S99network"
+  tr -d '\r' < "$SD/overlay/etc/udhcpc-lan.script" > "$R/etc/udhcpc-lan.script"; chmod 755 "$R/etc/udhcpc-lan.script"
   tr -d '\r' < "$ON/S99mediad" > "$R/etc/init.d/S99mediad"; chmod 755 "$R/etc/init.d/S99mediad"
   tr -d '\r' < "$REPO/webapp/tlsd/S99tlsd" > "$R/etc/init.d/S99tlsd"; chmod 755 "$R/etc/init.d/S99tlsd"
   tr -d '\r' < "$REPO/webapp/qr_setup/S98qrsetup" > "$R/etc/init.d/S98qrsetup"; chmod 755 "$R/etc/init.d/S98qrsetup"
@@ -103,6 +106,7 @@ once() {
 
   printf 'cctv-sd v0.10 RAM-TEST (vf-capture + web v0.10 + HTTPS :443 + QR voice setup + Swagger + A/B OTA + cam-rawcap; base %s)\n' \
     "$(sha256sum < "$BASE" | cut -c1-12)" > "$R/etc/sd-image-version"
+  printf 'v0.10\n' > "$R/etc/cctv-fw-ver"; chmod 644 "$R/etc/cctv-fw-ver"
 
   for s in S81mount_fs S98qrsetup S99network S99mediad S99tlsd S99ab-commit; do
     qemu-arm-static "$R/bin/busybox" sh -n "$R/etc/init.d/$s"

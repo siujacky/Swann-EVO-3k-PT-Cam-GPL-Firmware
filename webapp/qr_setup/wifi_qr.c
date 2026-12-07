@@ -114,6 +114,7 @@ int wifi_qr_parse(const char *payload, size_t len, struct wifi_qr_cfg *out,
                 out->hidden = (!strcasecmp(val, "true") || !strcmp(val, "1"));
             }
         }
+        explicit_bzero(val, sizeof val);
     }
 
     if (!has_ssid) {
@@ -188,8 +189,9 @@ int wifi_qr_write_wpa_try(const struct wifi_qr_cfg *cfg, const char *wpa_try_pat
     char tmp[280];
     snprintf(tmp, sizeof tmp, "%s.new", wpa_try_path);
     unlink(tmp);
-    int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (fd < 0) {
+        explicit_bzero(psk, sizeof psk);
         if (err && err_cap) snprintf(err, err_cap, "open %s: %s", tmp, strerror(errno));
         return -1;
     }
@@ -197,6 +199,7 @@ int wifi_qr_write_wpa_try(const struct wifi_qr_cfg *cfg, const char *wpa_try_pat
     if (!f) {
         close(fd);
         unlink(tmp);
+        explicit_bzero(psk, sizeof psk);
         set_err(err, err_cap, "fdopen failed");
         return -1;
     }
@@ -209,7 +212,7 @@ int wifi_qr_write_wpa_try(const struct wifi_qr_cfg *cfg, const char *wpa_try_pat
     fprintf(f, "}\n");
     int ok = (fflush(f) == 0 && fsync(fileno(f)) == 0 && !ferror(f));
     fclose(f);
-    memset(psk, 0, sizeof psk);
+    explicit_bzero(psk, sizeof psk);
 
     if (!ok || chmod(tmp, 0600) != 0 || rename(tmp, wpa_try_path) != 0) {
         unlink(tmp);

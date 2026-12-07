@@ -22,6 +22,18 @@ PROMPTS = [
     ("setup_mode.ulaw", "Setup mode."),
     ("looking_qr.ulaw", "Looking for Q R code."),
     ("connected.ulaw", "Connected. Setup success."),
+    ("ip_is.ulaw", "I P address is."),
+    ("dot.ulaw", "dot."),
+    ("d0.ulaw", "zero."),
+    ("d1.ulaw", "one."),
+    ("d2.ulaw", "two."),
+    ("d3.ulaw", "three."),
+    ("d4.ulaw", "four."),
+    ("d5.ulaw", "five."),
+    ("d6.ulaw", "six."),
+    ("d7.ulaw", "seven."),
+    ("d8.ulaw", "eight."),
+    ("d9.ulaw", "nine."),
 ]
 
 

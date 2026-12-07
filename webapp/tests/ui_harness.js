@@ -23,6 +23,7 @@ async function makeWorld(cfg, opt = {}) {
       type: 'text', paused: false, currentTime: 0, buffered: { length: 0 }, src: '',
       classList: { toggle(c, on) { if (on === undefined) on = !cls.has(c); if (on) cls.add(c); else cls.delete(c); return on; }, add(c) { cls.add(c); }, remove(c) { cls.delete(c); }, contains(c) { return cls.has(c); } },
       add(o) { this.options.push(o); }, addEventListener(t, f) { (L[t] = L[t] || []).push(f); }, removeEventListener() {},
+      replaceChildren() { this.innerHTML = ''; this.textContent = ''; this.options = []; },
       setAttribute(k, v) { attrs[k] = String(v); }, getAttribute(k) { return attrs[k]; }, removeAttribute(k) { delete attrs[k]; },
       fire(t, e) { for (const f of L[t] || []) f(Object.assign({ preventDefault() {}, pointerId: 1 }, e || {})); }, listens: t => (L[t] || []).length,
       querySelectorAll: () => [], querySelector: () => mk('_q'), focus() {}, scrollIntoView() {}, setPointerCapture() {}, play() { this.paused = false; return Promise.resolve(); }, select() {}, remove() {}, click() {},
@@ -34,8 +35,8 @@ async function makeWorld(cfg, opt = {}) {
     const at = (t, k) => (new RegExp(k + '="([^"]*)"').exec(t) || [])[1];
     return {
       sw: [...html.matchAll(/<button class="sw [^>]*data-k=[^>]*>/g)].map(m => mk('_sw', { dataset: { k: at(m[0], 'data-k'), v: at(m[0], 'data-v') } })),
-      inp: [...html.matchAll(/<select class="field [^>]*>([\s\S]*?)<\/select>/g)].map(m => mk('_sel', { dataset: { k: at(m[0], 'data-k') }, value: (/<option value="([^"]*)" selected>/.exec(m[1]) || /<option value="([^"]*)"/.exec(m[1]) || [])[1] || '' }))
-        .concat([...html.matchAll(/<input [^>]*data-k=[^>]*>/g)].map(m => mk('_inp', { dataset: { k: at(m[0], 'data-k') }, value: at(m[0], ' value') }))),
+      inp: [...html.matchAll(/<select class="field [^>]*>([\s\S]*?)<\/select>/g)].map(m => mk('_sel', { type: 'select-one', dataset: { k: at(m[0], 'data-k') }, value: (/<option value="([^"]*)" selected>/.exec(m[1]) || /<option value="([^"]*)"/.exec(m[1]) || [])[1] || '' }))
+        .concat([...html.matchAll(/<input [^>]*data-k=[^>]*>/g)].map(m => mk('_inp', { type: at(m[0], 'type') || 'text', dataset: { k: at(m[0], 'data-k') }, value: at(m[0], ' value') }))),
     };
   };
   const el = id => W.els[id] || (W.els[id] = id === cfg.vf ? mk(id, {
@@ -61,8 +62,8 @@ async function makeWorld(cfg, opt = {}) {
     W.now = end;
   };
   const fetchMock = async (u, o) => {
-    const url = String(u), body = o && o.body ? String(o.body) : '', method = (o && o.method) || 'GET';
-    W.reqs.push({ t: W.now, url, method, body });
+    const url = String(u), body = o && o.body ? String(o.body) : '', method = (o && o.method) || 'GET', headers = (o && o.headers) || {};
+    W.reqs.push({ t: W.now, url, method, body, headers });
     const key = Object.keys(W.replies).filter(k => url.startsWith(k)).sort((a, b) => b.length - a.length)[0];
     if (key === undefined || W.replies[key] === null) return { ok: false, status: 404, json: async () => ({ ok: false, error: 'not found' }) };
     let r = W.replies[key];

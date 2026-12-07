@@ -1,14 +1,15 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # S99ab-commit: Auto-commits a newly flashed A/B trial slot after 60 s of healthy operation
-# (onvifd responding HTTP 200 on 127.0.0.1/api/status). If the camera hangs, panics, or loses
+# (onvifd responding HTTP 200 on 127.0.0.1/api/adopt/info). If the camera hangs, panics, or loses
 # onvifd before commit, the hardware watchdog resets it and Stage-1 rolls back automatically.
 BIN=/usr/sbin/cctv-ota
 
 confirm_bg() {
   sleep 60
-  # Verify onvifd is alive and serving /api/status before committing the trial slot
-  if [ -x "$BIN" ] && pidof onvifd >/dev/null 2>&1; then
+  # Verify onvifd is alive and returns HTTP 200 JSON on 127.0.0.1/api/adopt/info before committing
+  if [ -x "$BIN" ] && pidof onvifd >/dev/null 2>&1 && \
+     wget -q -T 3 -O - http://127.0.0.1/api/adopt/info 2>/dev/null | grep -Fq '"managed"'; then
     "$BIN" commit >/dev/null 2>&1 && echo "[sd] A/B OTA trial slot committed" >/dev/kmsg 2>/dev/null
   fi
 }

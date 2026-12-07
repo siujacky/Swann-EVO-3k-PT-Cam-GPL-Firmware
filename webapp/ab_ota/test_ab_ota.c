@@ -55,11 +55,13 @@ int main(void) {
     CHECK("commit promotes b", ab_commit_slot(&st, 'b') == 1 && st.active == 'b' && st.try_slot == 0 && st.try_left == 0);
     CHECK("second commit is no-op", ab_commit_slot(&st, 'b') == 0);
 
-    /* 8. Corrupt state file falls back safely to active=a */
+    /* 8. Corrupt state file falls back safely to active=a, and JSON-unsafe chars in ver/sha are sanitized */
     FILE *f = fopen(sp, "w");
-    fputs("active=z\ntry=x\ntry_left=999\ngarbage\n", f);
+    fputs("active=z\ntry=x\ntry_left=999\nver_a=v1.0\"evil\nsha_a=ABCDEF0123\ngarbage\n", f);
     fclose(f);
-    CHECK("corrupt state defaults cleanly", ab_state_load(sp, &st) == 0 && st.active == 'a' && st.try_slot == 0 && st.try_left == 0);
+    CHECK("corrupt state defaults cleanly and sanitizes ver/sha",
+          ab_state_load(sp, &st) == 0 && st.active == 'a' && st.try_slot == 0 && st.try_left == 0 &&
+          !strcmp(st.ver_a, "v1.0") && !strcmp(st.sha_a, "abcdef0123"));
 
     /* 9. Running slot detection from /proc/mounts */
     f = fopen(mp, "w"); fputs("/dev/mtdblock4 / squashfs ro 0 0\n", f); fclose(f);
@@ -79,6 +81,10 @@ int main(void) {
     CHECK("bad magic rejected", ab_validate_sqsh_header(hdr, AB_SLOT_BYTES, NULL) != 0);
     hdr[0] = 'h'; hdr[42] = 0x40; /* 4 MiB > 3392 KiB */
     CHECK("oversized bytes_used rejected", ab_validate_sqsh_header(hdr, AB_SLOT_BYTES, NULL) != 0);
+    hdr[42] = 0x18; /* 1.5 MiB <= 2 MiB legacy mtd3 */
+    CHECK("1.5 MiB SquashFS accepted for 2 MiB legacy mtd3 cap", ab_validate_sqsh_header(hdr, 2048u * 1024u, &used) == 0 && used == 0x180000u);
+    hdr[42] = 0x28; /* 2.5 MiB > 2 MiB legacy mtd3 */
+    CHECK("2.5 MiB SquashFS rejected for 2 MiB legacy mtd3 cap", ab_validate_sqsh_header(hdr, 2048u * 1024u, NULL) != 0);
 
     unlink(sp); unlink(mp); rmdir(dir);
     printf("test_ab_ota: %d checks passed, %d failed\n", passed, fails);

@@ -55,15 +55,18 @@ static void console_msg(const char *fmt, ...) {
     int n = vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
     if (n <= 0) return;
+    size_t wlen = (size_t)n < sizeof buf ? (size_t)n : sizeof buf - 1;
     fprintf(stderr, "%s\n", buf);
     fflush(stderr);
 #ifndef QRSETUP_MOCK
     int fd = open("/dev/console", O_WRONLY | O_NOCTTY | O_NONBLOCK | O_CLOEXEC);
     if (fd >= 0) {
-        if (write(fd, buf, (size_t)n) < 0) {}
+        if (write(fd, buf, wlen) < 0) {}
         if (write(fd, "\n", 1) < 0) {}
         close(fd);
     }
+#else
+    (void)wlen;
 #endif
 }
 
@@ -272,8 +275,10 @@ static int scan_gray_for_wifi_qr(struct quirc *q, const uint8_t *gray, uint32_t 
                     memcpy(raw_out, data.payload, cp);
                     raw_out[cp] = '\0';
                 }
+                explicit_bzero(&data, sizeof data);
                 return 1;
             }
+            explicit_bzero(&data, sizeof data);
         }
     }
     return 0;
@@ -473,6 +478,7 @@ static int test_pgm_file(const char *pgm_path, const char *write_dir) {
         fprintf(stderr, "vf-qrsetup: no valid WIFI: QR found in %s\n", pgm_path);
     }
     if (q) quirc_destroy(q);
+    explicit_bzero(&cfg, sizeof cfg);
     free(gray);
     return rc;
 }
@@ -487,7 +493,9 @@ static int test_raw_file(const char *raw_path) {
         return 1;
     }
     uint32_t w = raw_rd32(hdr, 16), h = raw_rd32(hdr, 20), s = raw_rd32(hdr, 24), plen = raw_rd32(hdr, 44);
-    if (w < 64 || h < 64 || plen < s * h || plen > 16u * 1024u * 1024u) {
+    uint64_t need = (uint64_t)s * (uint64_t)h;
+    if (w < 64 || w > 4096 || h < 64 || h > 4096 || s < w || s > 16384 ||
+        plen > 16u * 1024u * 1024u || (uint64_t)plen < need) {
         fprintf(stderr, "vf-qrsetup: invalid RAW1 dims %ux%u stride=%u plen=%u\n", w, h, s, plen);
         fclose(f);
         return 1;
@@ -507,6 +515,7 @@ static int test_raw_file(const char *raw_path) {
     if (gray && q) {
         double mean = extract_gray_quarter(pl, w, h, s, gray, &gw, &gh);
         struct wifi_qr_cfg cfg;
+        memset(&cfg, 0, sizeof cfg);
         if (scan_gray_for_wifi_qr(q, gray, gw, gh, &cfg, NULL, 0) == 1) {
             printf("RAW QR OK: %ux%u->%ux%u mean=%.1f ssid=%s sec=%s\n",
                    w, h, gw, gh, mean, cfg.ssid, cfg.sec == WIFI_SEC_WPA ? "WPA-PSK" : "OPEN");
@@ -514,6 +523,7 @@ static int test_raw_file(const char *raw_path) {
         } else {
             fprintf(stderr, "vf-qrsetup: no valid WIFI: QR in RAW1 (%ux%u mean=%.1f)\n", w, h, mean);
         }
+        explicit_bzero(&cfg, sizeof cfg);
     }
     if (q) quirc_destroy(q);
     free(gray);
@@ -587,6 +597,7 @@ static int run_camera_scan(const char *regs_path, int daemon_mode, int timeout_s
         }
 
         struct wifi_qr_cfg prev_cfg;
+        memset(&prev_cfg, 0, sizeof prev_cfg);
         int prev_valid = 0;
         uint64_t prev_ms = 0;
         uint32_t exp_ae = 800u;
@@ -594,6 +605,7 @@ static int run_camera_scan(const char *regs_path, int daemon_mode, int timeout_s
         uint32_t fnum = 0;
         int got_cfg = 0;
         struct wifi_qr_cfg accepted_cfg;
+        memset(&accepted_cfg, 0, sizeof accepted_cfg);
 
         while (!g_stop) {
             if (daemon_mode && (file_nonempty(wpa_path) || !net_mode_is_setup(mode_path))) {
@@ -627,8 +639,12 @@ static int run_camera_scan(const char *regs_path, int daemon_mode, int timeout_s
             uint32_t gw = 0, gh = 0;
             int found = 0;
             struct wifi_qr_cfg cur_cfg;
+            memset(&cur_cfg, 0, sizeof cur_cfg);
 
-            if (mmz_remap_cached(vc.fd_mmz, phys, fs * fh, &va_cookie, &raw_ptr) == 0) {
+            uint64_t map_sz = (uint64_t)fs * (uint64_t)fh;
+            if (fw >= 64u && fw <= MIS4001_NATIVE_W && fh >= 64u && fh <= MIS4001_NATIVE_H &&
+                fs >= fw && fs <= 16384u && map_sz > 0 && map_sz <= 16ull * 1024ull * 1024ull &&
+                mmz_remap_cached(vc.fd_mmz, phys, (uint32_t)map_sz, &va_cookie, &raw_ptr) == 0) {
                 mean = extract_gray_quarter(raw_ptr, fw, fh, fs, gray, &gw, &gh);
                 mmz_unmap(vc.fd_mmz, va_cookie);
                 found = scan_gray_for_wifi_qr(q, gray, gw, gh, &cur_cfg, NULL, 0);
@@ -645,13 +661,16 @@ static int run_camera_scan(const char *regs_path, int daemon_mode, int timeout_s
                                  prev_cfg.sec == cur_cfg.sec);
                 if (confirmed) {
                     accepted_cfg = cur_cfg;
+                    explicit_bzero(&cur_cfg, sizeof cur_cfg);
                     got_cfg = 1;
                     break;
                 }
                 prev_cfg = cur_cfg;
+                explicit_bzero(&cur_cfg, sizeof cur_cfg);
                 prev_valid = 1;
                 prev_ms = now;
             } else {
+                explicit_bzero(&cur_cfg, sizeof cur_cfg);
                 /* Screen-aware exposure bracketing:
                  * every 3rd frame uses short backlit-screen exposure (120 lines),
                  * otherwise gently regulates room exposure toward mean ~115/255 */
@@ -673,6 +692,7 @@ static int run_camera_scan(const char *regs_path, int daemon_mode, int timeout_s
             sleep_ms(180); /* ~3-4 Hz scan rate: low CPU/heat in setup mode */
         }
 
+        explicit_bzero(&prev_cfg, sizeof prev_cfg);
         /* ALWAYS tear down VI cleanly BEFORE signaling S99network so S99vf/S99camera never collide */
         vi_teardown(&vc);
 
@@ -682,6 +702,7 @@ static int run_camera_scan(const char *regs_path, int daemon_mode, int timeout_s
                        accepted_cfg.ssid,
                        accepted_cfg.sec == WIFI_SEC_WPA ? "WPA-PSK" : "OPEN",
                        accepted_cfg.hidden);
+                explicit_bzero(&accepted_cfg, sizeof accepted_cfg);
                 break;
             }
             char werr[128] = "";
@@ -690,15 +711,19 @@ static int run_camera_scan(const char *regs_path, int daemon_mode, int timeout_s
                 console_msg("[sd] qrsetup: scanned Wi-Fi QR for '%s' (%s) — joining Wi-Fi",
                             accepted_cfg.ssid,
                             accepted_cfg.sec == WIFI_SEC_WPA ? "WPA-PSK" : "OPEN");
+                explicit_bzero(&accepted_cfg, sizeof accepted_cfg);
                 /* Wait for S99network to switch out of setup mode; if auth fails, loop resumes automatically */
                 sleep_ms(4000);
             } else {
+                explicit_bzero(&accepted_cfg, sizeof accepted_cfg);
                 console_msg("[sd] qrsetup: failed to save scanned Wi-Fi (%s)", werr);
                 sleep_ms(2000);
             }
         } else if (!daemon_mode) {
+            explicit_bzero(&accepted_cfg, sizeof accepted_cfg);
             break;
         }
+        explicit_bzero(&accepted_cfg, sizeof accepted_cfg);
     }
 
     quirc_destroy(q);

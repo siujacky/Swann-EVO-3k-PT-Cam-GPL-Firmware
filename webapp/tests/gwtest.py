@@ -38,6 +38,8 @@ if sys.platform == "win32":
 
 WEBAPP = Path(__file__).resolve().parents[1]
 RECORDINGS = WEBAPP.parent / "sdimage" / "tests"
+if not RECORDINGS.is_dir():
+    RECORDINGS = Path(os.environ.get("CACHE_REPO", str(WEBAPP.parent.parent / "cctv-1"))) / "sdimage" / "tests"
 sys.path.insert(0, str(WEBAPP))
 
 import aiohttp  # noqa: E402

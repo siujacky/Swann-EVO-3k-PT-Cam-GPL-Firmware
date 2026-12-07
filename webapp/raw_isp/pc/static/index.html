@@ -3,14 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="text-scale" content="scale">
   <title>MIS4001 PC Open-ISP — Live RAW Sensor Decoder</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="dot" id="conn-dot"></span>
-      <strong>MIS4001 PC Open-ISP</strong>
+      <span class="dot" id="conn-dot" aria-hidden="true"></span>
+      <h1 class="brand-title">MIS4001 PC Open-ISP</h1>
       <span class="tag">Zero On-Chip ISP</span>
     </div>
     <div class="metrics" id="top-metrics">
@@ -50,25 +52,28 @@
             <span id="probe-badge" class="mono"></span>
           </div>
           <div class="row">
+            <label class="sr-only" for="src-mode">Stream source mode</label>
             <select id="src-mode">
               <option value="demo">Synthetic MIS4001 Demo</option>
               <option value="tcp">Live Camera TCP (cam_rawcap)</option>
               <option value="file">Offline .raw File Inspector</option>
             </select>
+            <label class="sr-only" for="src-host">Camera host or raw file path</label>
             <input id="src-host" type="text" value="192.168.1.114" placeholder="Host / File path">
-            <input id="src-port" type="number" value="9000" min="1" max="65535" style="width:76px">
-            <button id="btn-connect" class="btn btn-accent">Switch</button>
+            <label class="sr-only" for="src-port">Camera TCP port</label>
+            <input id="src-port" class="port-in" type="number" value="9000" min="1" max="65535">
+            <button id="btn-connect" type="button" class="btn btn-accent">Switch</button>
           </div>
-          <div class="hint mono" id="src-err"></div>
+          <div class="hint mono" id="src-err" role="status" aria-live="polite"></div>
         </div>
       </div>
     </section>
 
     <aside class="sidebar">
       <div class="panel">
-        <h3>Transport &amp; Sensor Control (I2C)</h3>
+        <h2>Transport &amp; Sensor Control (I2C)</h2>
         <div class="field">
-          <label>Transport Mode</label>
+          <label for="s-mode">Transport Mode</label>
           <select id="s-mode">
             <option value="raw10">Mode A: Bit-Exact RAW10 (MIPI)</option>
             <option value="raw8">Mode A1: Uncompressed RAW8</option>
@@ -82,19 +87,19 @@
           <label><input type="checkbox" id="s-ir"> IR Night Cut</label>
         </div>
         <div class="field">
-          <label>AE Target Luma <span class="val" id="v-aet">0.24</span></label>
+          <label for="s-aet">AE Target Luma <span class="val" id="v-aet">0.24</span></label>
           <input type="range" id="s-aet" min="0.06" max="0.55" step="0.01" value="0.24">
         </div>
         <div class="field">
-          <label>Manual Exposure (lines) <span class="val" id="v-exp">1000</span></label>
+          <label for="s-exp">Manual Exposure (lines) <span class="val" id="v-exp">1000</span></label>
           <input type="range" id="s-exp" min="4" max="2246" step="4" value="1000">
         </div>
         <div class="field">
-          <label>Analog Gain Code <span class="val" id="v-gain">1 (1.03×)</span></label>
+          <label for="s-gain">Analog Gain Code <span class="val" id="v-gain">1 (1.03×)</span></label>
           <input type="range" id="s-gain" min="0" max="127" step="1" value="1">
         </div>
         <div class="field">
-          <label>Sensor VTS (FPS) <span class="val" id="v-vts">2250 (20 fps)</span></label>
+          <label for="s-vts">Sensor VTS (FPS) <span class="val" id="v-vts">2250 (20 fps)</span></label>
           <select id="s-vts">
             <option value="1800">1800 (25 fps)</option>
             <option value="2250" selected>2250 (20 fps)</option>
@@ -105,15 +110,15 @@
           </select>
         </div>
         <div class="field" id="lux-row">
-          <label>Simulated Room Light (%) <span class="val" id="v-lux">100%</span></label>
+          <label for="s-lux">Simulated Room Light (%) <span class="val" id="v-lux">100%</span></label>
           <input type="range" id="s-lux" min="10" max="400" step="5" value="100">
         </div>
       </div>
 
       <div class="panel">
-        <h3>PC Open-Source ISP Pipeline</h3>
+        <h2>PC Open-Source ISP Pipeline</h2>
         <div class="field">
-          <label>View Stage</label>
+          <label for="i-stage">View Stage</label>
           <select id="i-stage">
             <option value="final">Final Processed sRGB</option>
             <option value="split_compare">Split Compare (RAW | PC ISP)</option>
@@ -124,7 +129,7 @@
         </div>
         <div class="field-2">
           <div class="field">
-            <label>Bayer CFA</label>
+            <label for="i-pat">Bayer CFA</label>
             <select id="i-pat">
               <option value="RGGB">RGGB</option>
               <option value="BGGR">BGGR</option>
@@ -133,7 +138,7 @@
             </select>
           </div>
           <div class="field">
-            <label>RAW10 Unpack</label>
+            <label for="i-unpack">RAW10 Unpack</label>
             <select id="i-unpack">
               <option value="auto">Auto</option>
               <option value="mipi">MIPI CSI-2</option>
@@ -143,7 +148,7 @@
         </div>
         <div class="field-2">
           <div class="field">
-            <label>Demosaic</label>
+            <label for="i-dem">Demosaic</label>
             <select id="i-dem">
               <option value="ea">Edge-Aware (16b)</option>
               <option value="bilinear">Bilinear (Fast)</option>
@@ -151,7 +156,7 @@
             </select>
           </div>
           <div class="field">
-            <label>CCM Matrix</label>
+            <label for="i-ccm">CCM Matrix</label>
             <select id="i-ccm">
               <option value="neutral">Neutral</option>
               <option value="daylight">Daylight</option>
@@ -163,7 +168,7 @@
         </div>
         <div class="field-2">
           <div class="field">
-            <label>White Balance</label>
+            <label for="i-awb">White Balance</label>
             <select id="i-awb">
               <option value="gray_world">Gray-World AWB</option>
               <option value="percentile">Percentile AWB</option>
@@ -172,7 +177,7 @@
             </select>
           </div>
           <div class="field">
-            <label>Tone Map</label>
+            <label for="i-tm">Tone Map</label>
             <select id="i-tm">
               <option value="filmic">ACES Filmic</option>
               <option value="reinhard">Reinhard</option>
@@ -181,40 +186,40 @@
           </div>
         </div>
         <div class="field">
-          <label>Black Level <span class="val" id="v-bl">64</span></label>
+          <label for="i-bl">Black Level <span class="val" id="v-bl">64</span></label>
           <input type="range" id="i-bl" min="0" max="160" step="1" value="64">
         </div>
         <div class="field">
-          <label>Digital EV Trim <span class="val" id="v-ev">0.0</span></label>
+          <label for="i-ev">Digital EV Trim <span class="val" id="v-ev">0.0</span></label>
           <input type="range" id="i-ev" min="-2.5" max="2.5" step="0.1" value="0.0">
         </div>
         <div class="field">
-          <label>Gamma <span class="val" id="v-gam">2.2</span></label>
+          <label for="i-gam">Gamma <span class="val" id="v-gam">2.2</span></label>
           <input type="range" id="i-gam" min="1.2" max="2.8" step="0.05" value="2.2">
         </div>
         <div class="field">
-          <label>Spatial Denoise <span class="val" id="v-dn">0.00</span></label>
+          <label for="i-dn">Spatial Denoise <span class="val" id="v-dn">0.00</span></label>
           <input type="range" id="i-dn" min="0" max="1" step="0.05" value="0">
         </div>
         <div class="field">
-          <label>Temporal Denoise <span class="val" id="v-tdn">0.00</span></label>
+          <label for="i-tdn">Temporal Denoise <span class="val" id="v-tdn">0.00</span></label>
           <input type="range" id="i-tdn" min="0" max="0.85" step="0.05" value="0">
         </div>
         <div class="field">
-          <label>Sharpen <span class="val" id="v-sh">0.20</span></label>
+          <label for="i-sh">Sharpen <span class="val" id="v-sh">0.20</span></label>
           <input type="range" id="i-sh" min="0" max="1.5" step="0.05" value="0.2">
         </div>
         <div class="field-row">
           <label><input type="checkbox" id="i-hp"> Hot-Pixel Fix</label>
           <span class="mono" id="wb-readout">WB: —</span>
         </div>
-        <div id="manual-wb" style="display:none">
+        <div id="manual-wb" hidden>
           <div class="field">
-            <label>WB Red <span class="val" id="v-wbr">1.00</span></label>
+            <label for="i-wbr">WB Red <span class="val" id="v-wbr">1.00</span></label>
             <input type="range" id="i-wbr" min="0.3" max="3.0" step="0.02" value="1.0">
           </div>
           <div class="field">
-            <label>WB Blue <span class="val" id="v-wbb">1.00</span></label>
+            <label for="i-wbb">WB Blue <span class="val" id="v-wbb">1.00</span></label>
             <input type="range" id="i-wbb" min="0.3" max="3.0" step="0.02" value="1.0">
           </div>
         </div>

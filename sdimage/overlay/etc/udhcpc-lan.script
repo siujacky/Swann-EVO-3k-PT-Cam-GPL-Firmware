@@ -20,8 +20,8 @@ case "$1" in
     while busybox route del default gw 0.0.0.0 dev "$interface" 2>/dev/null; do :; done
     : > /etc/resolv.conf
     if [ "$inet" = 1 ]; then
-      for r in $router; do busybox route add default gw "$r" dev "$interface"; done
-      for d in $dns; do echo "nameserver $d" >> /etc/resolv.conf; done
+      for r in $router; do [ -n "$r" ] && busybox route add default gw "$r" dev "$interface"; done
+      for d in $dns; do [ -n "$d" ] && echo "nameserver $d" >> /etc/resolv.conf; done
     fi
     ;;
 esac

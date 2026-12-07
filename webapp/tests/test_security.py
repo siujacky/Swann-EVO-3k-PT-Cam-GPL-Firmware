@@ -273,9 +273,16 @@ class Https(GatewayCase):
 
     async def test_https(self) -> None:
         self.assertIn("Secure", self.login_headers["Set-Cookie"])
+        self.assertIn(f"__Host-cctv_gw_{self.port}=", self.login_headers["Set-Cookie"])
         st, h, _ = await self.req("GET", "/")
         self.assertEqual(st, 200)
         self.assertIn(f"connect-src 'self' wss://127.0.0.1:{self.port};", h["Content-Security-Policy"])
+        self.assertIn("microphone=(self)", h["Permissions-Policy"])
+        self.assertIn("Sec-Fetch-Site", h["Vary"])
+        self.assertIn("Origin", h["Vary"])
+        st_api, h_api, _ = await self.req("GET", "/api/status")
+        self.assertEqual(st_api, 200)
+        self.assertIn("microphone=()", h_api["Permissions-Policy"])
         self.assertEqual((await self.req("POST", "/api/config", {"led": "0"}))[0], 200)
         plain = f"http://127.0.0.1:{self.port}"
         self.assertEqual((await self.req("POST", "/api/config", {"led": "0"}, {"Origin": plain}))[0], 403)

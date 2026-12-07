@@ -66,7 +66,10 @@ mksquashfs "$OUT/cctv-tlsd" "$W/t.sq" -comp xz -b 64K -noappend -quiet -no-progr
 echo "   cctv-tlsd XZ compressed: $(stat -c %s "$W/t.sq") bytes"
 
 echo "== 4. BusyBox ash syntax check on S99tlsd"
-unsquashfs -q -no-xattrs -d "$W/bb" "$REPO/sdimage/release/v0.8/rootfs.sq" bin/busybox > /dev/null
+CACHE_REPO="${CACHE_REPO:-/mnt/c/cctv-1}"
+BB_SQ="$REPO/sdimage/release/v0.8/rootfs.sq"
+[ -f "$BB_SQ" ] || BB_SQ="$CACHE_REPO/sdimage/release/v0.8/rootfs.sq"
+unsquashfs -q -no-xattrs -d "$W/bb" "$BB_SQ" bin/busybox > /dev/null
 tr -d '\r' < "$HERE/S99tlsd" > "$W/S99tlsd"
 qemu-arm-static "$W/bb/bin/busybox" sh -n "$W/S99tlsd"
 

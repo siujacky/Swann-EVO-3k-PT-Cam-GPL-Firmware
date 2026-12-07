@@ -9,7 +9,10 @@ set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
+CACHE_REPO="${CACHE_REPO:-/mnt/c/cctv-1}"
 SD="$REPO/sdimage"
+REL08="$SD/release/v0.8"
+[ -f "$REL08/rootfs.sq" ] || REL08="$CACHE_REPO/sdimage/release/v0.8"
 OUT="$HERE/out"
 Z="$HOME/cctv-zig/bin/python"
 mkdir -p "$OUT" "$HOME/.cache"
@@ -91,7 +94,7 @@ bash "$W/a/sdimage/onvif/tests/ssh_keys/run.sh" > "$W/t.log" 2>&1 || { tail -n 2
 echo "   ssh_keys on the patched source: $(tail -n 1 "$W/t.log")"
 
 echo "== 7. S99mediad with the camera's own BusyBox"
-bash "$HERE/test_s99mediad.sh" "$HERE/S99mediad" "$SD/release/v0.8/rootfs.sq" "$W/s99" > "$W/t.log" 2>&1 || { cat "$W/t.log"; exit 1; }
+bash "$HERE/test_s99mediad.sh" "$HERE/S99mediad" "$REL08/rootfs.sq" "$W/s99" > "$W/t.log" 2>&1 || { cat "$W/t.log"; exit 1; }
 echo "   $(grep -c '^PASS' "$W/t.log") checks passed"
 
 echo "== 8. cctv-mediad end to end: native (ASan/UBSan) and ARM (qemu)"
@@ -113,7 +116,7 @@ fi
 echo "== 11. Sizes and checksums (build_ramtest_rootfs.sh adds the image)"
 mkdir -p "$W/sq" "$W/sq0"
 cp "$OUT/cctv-mediad" "$OUT/onvifd-v09" "$HERE/S99mediad" "$W/sq/"
-cp "$SD/release/v0.8/onvifd" "$W/sq0/"
+cp "$REL08/onvifd" "$W/sq0/"
 mksquashfs "$W/sq" "$W/delta.sq" -comp xz -b 64K -noappend -quiet -no-progress > /dev/null
 mksquashfs "$W/sq0" "$W/base.sq" -comp xz -b 64K -noappend -quiet -no-progress > /dev/null
 echo "   compressed: +$(($(stat -c %s "$W/delta.sq") - $(stat -c %s "$W/base.sq"))) bytes over v0.8's onvifd"

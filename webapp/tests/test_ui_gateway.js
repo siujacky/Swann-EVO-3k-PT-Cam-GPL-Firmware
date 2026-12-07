@@ -120,6 +120,29 @@ const start = async (opt) => { const w = await world(opt); w.el('btn_ptt').fire(
   fld('isp.daynight').value = 'night'; await W.el('save_vf').onclick();
   check('VF page: only what changed is sent', W.posts('/api/vf/config').length === 1 && W.posts('/api/vf/config')[0].body === 'isp.daynight=night', W.posts('/api/vf/config'));
   await W.el('save_vf').onclick(); check('...nothing when nothing changed', W.posts('/api/vf/config').length === 1 && /Nothing changed/.test(W.el('msg_vf').textContent));
+  // Hardening regressions: clearing string VF setting to "", WASD modifier-key ignore, 401 stop, keyboard PTT
+  W = await world({ replies: { '/api/vf/schema': { ok: true, available: true, status: { mode: 'vf' }, values: { 'osd.label': 'FRONT' }, schema: SCHEMA } } });
+  await W.goto('vf'); await W.flush();
+  const osdInput = W.el('vf_groups').querySelectorAll('.vf-in').find(e => e.dataset.k === 'osd.label');
+  if (osdInput) {
+    osdInput.value = ''; await W.el('save_vf').onclick();
+    check('VF string setting can be cleared to empty string', W.posts('/api/vf/config').length === 1 && W.posts('/api/vf/config')[0].body === 'osd.label=', W.posts('/api/vf/config'));
+  }
+  W = await world(); W.el('ptz_keys').checked = true;
+  for (const f of W.doc.keydown || []) f({ key: 'w', ctrlKey: true, preventDefault() {} });
+  for (const f of W.doc.keydown || []) f({ key: 's', metaKey: true, preventDefault() {} });
+  for (const f of W.doc.keydown || []) f({ key: 'a', altKey: true, preventDefault() {} });
+  for (const f of W.doc.keydown || []) f({ key: 'd', isComposing: true, preventDefault() {} });
+  check('WASD PTZ ignores Ctrl/Cmd/Alt shortcuts and IME composition', W.posts('/api/ptz').length === 0, W.posts('/api/ptz'));
+  for (const f of W.doc.keydown || []) f({ key: 'w', preventDefault() {} });
+  check('...and still moves on plain W when enabled', W.posts('/api/ptz').length === 1 && /move=up/.test(W.posts('/api/ptz')[0].body), W.posts('/api/ptz'));
+  W = await world({ replies: { '/api/status': { __status: 401 }, '/api/debug': { __status: 401 }, '/api/gateway/info': { __status: 401 } } });
+  const c0 = W.gets('/api/status'); await W.advance(10000);
+  check('401 stops infinite gateway polling after restart', W.gets('/api/status') === c0 && /Session expired/.test(W.el('online_t').textContent), [W.gets('/api/status') - c0, W.el('online_t').textContent]);
+  W = await world(); W.el('btn_ptt').fire('keydown', { key: ' ', repeat: false }); await W.flush(); W.mics[0].grant(); await W.flush(); W.talks()[0].msg({ type: 'ready' }); await W.flush();
+  check('keyboard PTT: Space keydown starts talk', W.eval('talkActive') === true);
+  W.el('btn_ptt').fire('keyup', { key: ' ' }); await W.flush();
+  check('keyboard PTT: Space keyup stops talk', W.eval('talkActive') === false && W.talks()[0].closed);
   W = await world(); await W.el('save_cam').onclick();
   check('Camera Save: no internet, no calibration mode, no network keys', [...new URLSearchParams(W.posts('/api/config')[0].body).keys()].sort().join() === 'led,name,pan_invert,tilt_invert,tz', W.posts('/api/config')[0].body);
   W.el('ptz_calibrate').value = 'off'; await W.el('save_cam').onclick(); check('...the calibration mode when it was changed', new URLSearchParams(W.posts('/api/config')[1].body).get('ptz_calibrate') === 'off');

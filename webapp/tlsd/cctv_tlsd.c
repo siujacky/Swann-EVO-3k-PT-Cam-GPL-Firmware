@@ -12,7 +12,9 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <grp.h>
 #include <ifaddrs.h>
+#include <linux/capability.h>
 #include <net/if.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -23,8 +25,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/types.h>
 #include <time.h>
 #include <unistd.h>
@@ -34,14 +39,17 @@
 #include "mbedtls/ecdsa.h"
 #include "mbedtls/ecp.h"
 #include "mbedtls/entropy.h"
+#include "mbedtls/md.h"
 #include "mbedtls/oid.h"
 #include "mbedtls/pk.h"
+#include "mbedtls/platform_util.h"
 #include "mbedtls/ssl.h"
 #include "mbedtls/x509.h"
 #include "mbedtls/x509_crt.h"
 
 #define MAX_CONNS      12
 #define BUF_SZ         8192
+#define PEER_HDR_PAD   256
 #define HANDSHAKE_MS   10000
 #define HTTP_IDLE_MS   60000
 #define WS_IDLE_MS     3600000
@@ -72,27 +80,44 @@ static int64_t now_ms(void) {
 
 static int urandom_poll(void *data, unsigned char *output, size_t len, size_t *olen) {
     (void)data;
-    int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
-    if (fd < 0) return MBEDTLS_ERR_ENTROPY_SOURCE_FAILED;
     size_t got = 0;
     while (got < len) {
-        ssize_t r = read(fd, output + got, len - got);
-        if (r <= 0) {
-            if (r < 0 && errno == EINTR) continue;
-            close(fd);
-            return MBEDTLS_ERR_ENTROPY_SOURCE_FAILED;
+#ifdef SYS_getrandom
+        long r = syscall(SYS_getrandom, output + got, len - got, 0);
+        if (r > 0) {
+            got += (size_t)r;
+            continue;
         }
-        got += (size_t)r;
+        if (r < 0 && errno == EINTR) continue;
+        if (r < 0 && errno != ENOSYS) return MBEDTLS_ERR_ENTROPY_SOURCE_FAILED;
+#endif
+        int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+        if (fd < 0) return MBEDTLS_ERR_ENTROPY_SOURCE_FAILED;
+        while (got < len) {
+            ssize_t ur = read(fd, output + got, len - got);
+            if (ur <= 0) {
+                if (ur < 0 && errno == EINTR) continue;
+                close(fd);
+                return MBEDTLS_ERR_ENTROPY_SOURCE_FAILED;
+            }
+            got += (size_t)ur;
+        }
+        close(fd);
+        break;
     }
-    close(fd);
     *olen = got;
     return 0;
 }
 
 static int write_file_atomic(const char *path, const void *buf, size_t len, mode_t mode) {
+    static unsigned seq = 0;
+    unsigned char rnd[4] = { 0 };
+    size_t rlen = 0;
+    (void)urandom_poll(NULL, rnd, sizeof rnd, &rlen);
+    uint32_t tag = ((uint32_t)rnd[0] << 24) | ((uint32_t)rnd[1] << 16) | ((uint32_t)rnd[2] << 8) | rnd[3];
     char tmp[512];
-    if (snprintf(tmp, sizeof tmp, "%s.tmp.%d", path, (int)getpid()) >= (int)sizeof tmp) return -1;
-    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, mode);
+    if (snprintf(tmp, sizeof tmp, "%s.tmp.%d.%u.%08x", path, (int)getpid(), ++seq, tag) >= (int)sizeof tmp) return -1;
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, mode);
     if (fd < 0) return -1;
     const uint8_t *p = buf;
     size_t off = 0;
@@ -200,6 +225,51 @@ static int build_san_der(unsigned char *buf, size_t buflen,
     return 0;
 }
 
+/* Build RFC 5280 NameConstraints extension value:
+ *   NameConstraints ::= SEQUENCE { permittedSubtrees [0] IMPLICIT SEQUENCE OF GeneralSubtree }
+ * Restricts CA strictly to .local, localhost, RFC1918 (10/8, 172.16/12, 192.168/16), and loopback 127/8. */
+static int build_name_constraints_der(unsigned char *buf, size_t buflen,
+                                      unsigned char **out_start, size_t *out_len) {
+    static const unsigned char ip_ranges[4][8] = {
+        { 10,  0,  0, 0, 255,   0,   0, 0 }, /* 10.0.0.0/8 */
+        { 172, 16, 0, 0, 255, 240,   0, 0 }, /* 172.16.0.0/12 */
+        { 192, 168, 0, 0, 255, 255,  0, 0 }, /* 192.168.0.0/16 */
+        { 127, 0,  0, 0, 255,   0,   0, 0 }, /* 127.0.0.0/8 */
+    };
+    static const char *const dns_names[2] = { ".local", "localhost" };
+    unsigned char *p = buf + buflen;
+    size_t perm_len = 0;
+    int ret;
+
+    for (int i = 3; i >= 0; i--) {
+        size_t sub = 0;
+        MBEDTLS_ASN1_CHK_ADD(sub, mbedtls_asn1_write_raw_buffer(&p, buf, ip_ranges[i], 8));
+        MBEDTLS_ASN1_CHK_ADD(sub, mbedtls_asn1_write_len(&p, buf, 8));
+        MBEDTLS_ASN1_CHK_ADD(sub, mbedtls_asn1_write_tag(&p, buf, MBEDTLS_ASN1_CONTEXT_SPECIFIC | 7));
+        MBEDTLS_ASN1_CHK_ADD(sub, mbedtls_asn1_write_len(&p, buf, sub));
+        MBEDTLS_ASN1_CHK_ADD(sub, mbedtls_asn1_write_tag(&p, buf, MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE));
+        perm_len += sub;
+    }
+    for (int i = 1; i >= 0; i--) {
+        size_t sl = strlen(dns_names[i]);
+        size_t sub = 0;
+        MBEDTLS_ASN1_CHK_ADD(sub, mbedtls_asn1_write_raw_buffer(&p, buf, (const unsigned char *)dns_names[i], sl));
+        MBEDTLS_ASN1_CHK_ADD(sub, mbedtls_asn1_write_len(&p, buf, sl));
+        MBEDTLS_ASN1_CHK_ADD(sub, mbedtls_asn1_write_tag(&p, buf, MBEDTLS_ASN1_CONTEXT_SPECIFIC | 2));
+        MBEDTLS_ASN1_CHK_ADD(sub, mbedtls_asn1_write_len(&p, buf, sub));
+        MBEDTLS_ASN1_CHK_ADD(sub, mbedtls_asn1_write_tag(&p, buf, MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE));
+        perm_len += sub;
+    }
+    size_t total = perm_len;
+    MBEDTLS_ASN1_CHK_ADD(total, mbedtls_asn1_write_len(&p, buf, perm_len));
+    MBEDTLS_ASN1_CHK_ADD(total, mbedtls_asn1_write_tag(&p, buf, MBEDTLS_ASN1_CONTEXT_SPECIFIC | MBEDTLS_ASN1_CONSTRUCTED | 0));
+    MBEDTLS_ASN1_CHK_ADD(total, mbedtls_asn1_write_len(&p, buf, total));
+    MBEDTLS_ASN1_CHK_ADD(total, mbedtls_asn1_write_tag(&p, buf, MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE));
+    *out_start = p;
+    *out_len = total;
+    return 0;
+}
+
 static int gen_ec_key(mbedtls_pk_context *pk, mbedtls_ctr_drbg_context *drbg) {
     int ret = mbedtls_pk_setup(pk, mbedtls_pk_info_from_type(MBEDTLS_PK_ECKEY));
     if (ret != 0) return ret;
@@ -209,8 +279,9 @@ static int gen_ec_key(mbedtls_pk_context *pk, mbedtls_ctr_drbg_context *drbg) {
 static int write_pk_pem(mbedtls_pk_context *pk, const char *path) {
     unsigned char pem[2048];
     int ret = mbedtls_pk_write_key_pem(pk, pem, sizeof pem);
-    if (ret != 0) return ret;
-    return write_file_atomic(path, pem, strlen((char *)pem), 0600);
+    if (ret == 0) ret = write_file_atomic(path, pem, strlen((char *)pem), 0600);
+    mbedtls_platform_zeroize(pem, sizeof pem);
+    return ret;
 }
 
 static int ensure_pki(const char *cert_dir, const char *pub_ca, const char *host, const char *lan_ip,
@@ -267,6 +338,16 @@ static int ensure_pki(const char *cert_dir, const char *pub_ca, const char *host
         mbedtls_x509write_crt_set_subject_key_identifier(&crt);
         mbedtls_x509write_crt_set_authority_key_identifier(&crt);
         mbedtls_x509write_crt_set_key_usage(&crt, MBEDTLS_X509_KU_KEY_CERT_SIGN | MBEDTLS_X509_KU_CRL_SIGN);
+        /* C-3: Restrict local Root CA via X.509 NameConstraints (.local, localhost, RFC1918, 127/8) */
+        unsigned char nc_buf[256], *nc_start = NULL;
+        size_t nc_len = 0;
+        static const char oid_nc[] = "\x55\x1d\x1e"; /* id-ce-nameConstraints 2.5.29.30 */
+        if ((ret = build_name_constraints_der(nc_buf, sizeof nc_buf, &nc_start, &nc_len)) != 0 ||
+            (ret = mbedtls_x509write_crt_set_extension(&crt, oid_nc, sizeof oid_nc - 1, 0, nc_start, nc_len)) != 0) {
+            mbedtls_x509write_crt_free(&crt);
+            tlog("CA NameConstraints build failed: -0x%x", -ret);
+            goto out;
+        }
         unsigned char pem[4096];
         ret = mbedtls_x509write_crt_pem(&crt, pem, sizeof pem, mbedtls_ctr_drbg_random, drbg);
         mbedtls_x509write_crt_free(&crt);
@@ -340,12 +421,12 @@ static int ensure_pki(const char *cert_dir, const char *pub_ca, const char *host
         eku.buf.len = MBEDTLS_OID_SIZE(MBEDTLS_OID_SERVER_AUTH);
         mbedtls_x509write_crt_set_ext_key_usage(&crt, &eku);
 
-        /* SANs: <host>.local, <host>, localhost, <lan_ip>, 192.168.4.1, 127.0.0.1 */
-        const char *dns_list[3] = { host_local, host, "localhost" };
+        /* SANs: <host>.local, localhost, <lan_ip>, 192.168.4.1, 127.0.0.1 (all within CA NameConstraints) */
+        const char *dns_list[2] = { host_local, "localhost" };
         const char *ip_list[3] = { lan_ip[0] ? lan_ip : NULL, "192.168.4.1", "127.0.0.1" };
         unsigned char san_buf[512], *san_start = NULL;
         size_t san_len = 0;
-        if ((ret = build_san_der(san_buf, sizeof san_buf, dns_list, 3, ip_list, 3, &san_start, &san_len)) != 0 ||
+        if ((ret = build_san_der(san_buf, sizeof san_buf, dns_list, 2, ip_list, 3, &san_start, &san_len)) != 0 ||
             (ret = mbedtls_x509write_crt_set_extension(&crt, MBEDTLS_OID_SUBJECT_ALT_NAME,
                                                       MBEDTLS_OID_SIZE(MBEDTLS_OID_SUBJECT_ALT_NAME),
                                                       0, san_start, san_len)) != 0) {
@@ -403,6 +484,108 @@ static int bio_recv(void *ctx, unsigned char *buf, size_t len) {
     return (int)r;
 }
 
+/* ------------------------------------------------------------------ Ref-counted TLS config & peer HMAC */
+struct tls_cfg {
+    int refs;
+    mbedtls_x509_crt chain;
+    mbedtls_pk_context pk;
+    mbedtls_ssl_config conf;
+};
+
+static struct tls_cfg *tls_cfg_load(const char *srv_crt_p, const char *ca_crt_p,
+                                    const char *srv_key_p, mbedtls_ctr_drbg_context *drbg) {
+    struct tls_cfg *tc = calloc(1, sizeof *tc);
+    if (!tc) return NULL;
+    tc->refs = 1;
+    mbedtls_x509_crt_init(&tc->chain);
+    mbedtls_pk_init(&tc->pk);
+    mbedtls_ssl_config_init(&tc->conf);
+    if (mbedtls_x509_crt_parse_file(&tc->chain, srv_crt_p) != 0 ||
+        mbedtls_x509_crt_parse_file(&tc->chain, ca_crt_p) != 0 ||
+        mbedtls_pk_parse_keyfile(&tc->pk, srv_key_p, NULL, mbedtls_ctr_drbg_random, drbg) != 0 ||
+        mbedtls_ssl_config_defaults(&tc->conf, MBEDTLS_SSL_IS_SERVER, MBEDTLS_SSL_TRANSPORT_STREAM,
+                                    MBEDTLS_SSL_PRESET_DEFAULT) != 0 ||
+        mbedtls_ssl_conf_own_cert(&tc->conf, &tc->chain, &tc->pk) != 0) {
+        mbedtls_ssl_config_free(&tc->conf);
+        mbedtls_pk_free(&tc->pk);
+        mbedtls_x509_crt_free(&tc->chain);
+        free(tc);
+        return NULL;
+    }
+    mbedtls_ssl_conf_rng(&tc->conf, mbedtls_ctr_drbg_random, drbg);
+    mbedtls_ssl_conf_min_tls_version(&tc->conf, MBEDTLS_SSL_VERSION_TLS1_2);
+    return tc;
+}
+
+static void tls_cfg_unref(struct tls_cfg *tc) {
+    if (!tc) return;
+    if (--tc->refs <= 0) {
+        mbedtls_ssl_config_free(&tc->conf);
+        mbedtls_pk_free(&tc->pk);
+        mbedtls_x509_crt_free(&tc->chain);
+        free(tc);
+    }
+}
+
+static char    g_peer_key_path[256] = "/run/cctv_peer.key";
+static uint8_t g_peer_key[32];
+static int     g_peer_key_ok = 0;
+static int64_t g_peer_key_chk_ms = 0;
+
+static void peer_key_refresh(int force) {
+    int64_t now = now_ms();
+    if (!force && g_peer_key_chk_ms && now - g_peer_key_chk_ms < 1000) return;
+    g_peer_key_chk_ms = now;
+    int fd = open(g_peer_key_path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) { g_peer_key_ok = 0; return; }
+    struct stat st;
+    uint8_t k[32];
+    int ok = (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && !(st.st_mode & 077) &&
+              st.st_size == 32 && read(fd, k, sizeof k) == (ssize_t)sizeof k);
+    close(fd);
+    if (ok) {
+        memcpy(g_peer_key, k, sizeof g_peer_key);
+        g_peer_key_ok = 1;
+    } else {
+        g_peer_key_ok = 0;
+    }
+    mbedtls_platform_zeroize(k, sizeof k);
+}
+
+static size_t sign_peer_header(const char *peer_ip, char *out, size_t outsz) {
+    if (!peer_ip || !peer_ip[0]) return 0;
+    peer_key_refresh(0);
+    if (!g_peer_key_ok) return 0;
+    const mbedtls_md_info_t *md = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+    if (!md) return 0;
+    long long ts = (long long)(now_ms() / 1000);
+    char msg[96];
+    int mn = snprintf(msg, sizeof msg, "peer:%s:%lld", peer_ip, ts);
+    if (mn <= 0 || (size_t)mn >= sizeof msg) return 0;
+    unsigned char mac[32];
+    if (mbedtls_md_hmac(md, g_peer_key, sizeof g_peer_key,
+                        (const unsigned char *)msg, (size_t)mn, mac) != 0)
+        return 0;
+    static const char hx[] = "0123456789abcdef";
+    char hex[65];
+    for (int i = 0; i < 32; i++) {
+        hex[i * 2]     = hx[mac[i] >> 4];
+        hex[i * 2 + 1] = hx[mac[i] & 0xf];
+    }
+    hex[64] = 0;
+    mbedtls_platform_zeroize(mac, sizeof mac);
+    int wn = snprintf(out, outsz, "X-CCTV-Peer: %s %lld %s\r\n", peer_ip, ts, hex);
+    return (wn > 0 && (size_t)wn < outsz) ? (size_t)wn : 0;
+}
+
+static int hdr_name_is(const uint8_t *line, size_t len, const char *name) {
+    size_t nl = strlen(name);
+    if (len <= nl || strncasecmp((const char *)line, name, nl) != 0) return 0;
+    size_t i = nl;
+    while (i < len && (line[i] == ' ' || line[i] == '\t')) i++;
+    return i < len && line[i] == ':';
+}
+
 /* ------------------------------------------------------------------ Connection multiplexer */
 enum cstate { ST_FREE = 0, ST_HS, ST_PEEK, ST_LOCAL_RESP, ST_PROXY };
 
@@ -411,12 +594,16 @@ struct conn {
     int cfd;
     int bfd;
     int is_ws;
+    int ws_upgraded;
+    int be_checked;
     int ssl_want; /* 1=read, 2=write */
     int be_eof;
     int cl_eof;
     int64_t last_ms;
+    char peer_ip[INET_ADDRSTRLEN];
+    struct tls_cfg *cfg;
     mbedtls_ssl_context ssl;
-    uint8_t c2b[BUF_SZ];
+    uint8_t c2b[BUF_SZ + PEER_HDR_PAD];
     size_t c2b_n;
     uint8_t b2c[BUF_SZ];
     size_t b2c_n;
@@ -425,6 +612,7 @@ struct conn {
 };
 
 static struct conn g_conns[MAX_CONNS];
+static struct tls_cfg *g_cfg = NULL;
 static char g_http_host[64] = "127.0.0.1";
 static int  g_http_port = 80;
 static char g_ws_host[64]   = "127.0.0.1";
@@ -458,6 +646,7 @@ static int connect_backend(const char *ip, int port) {
 static void conn_close(struct conn *c) {
     if (c->st == ST_FREE) return;
     mbedtls_ssl_free(&c->ssl);
+    tls_cfg_unref(c->cfg);
     if (c->cfd >= 0) close(c->cfd);
     if (c->bfd >= 0) close(c->bfd);
     free(c->local_resp);
@@ -477,6 +666,54 @@ static int parse_hostport(const char *s, char *h, size_t hn, int *port) {
     return 0;
 }
 
+/* Strip any client-supplied X-CCTV-Peer / X-CCTV-Internal headers and inject our signed X-CCTV-Peer. */
+static int rewrite_http_peer_headers(struct conn *c) {
+    uint8_t *hdr_end = memmem(c->c2b, c->c2b_n, "\r\n\r\n", 4);
+    if (!hdr_end) return -1;
+    uint8_t *first_crlf = memmem(c->c2b, (size_t)(hdr_end - c->c2b) + 2, "\r\n", 2);
+    if (!first_crlf) return -1;
+
+    char peer_hdr[192];
+    size_t ph_len = sign_peer_header(c->peer_ip, peer_hdr, sizeof peer_hdr);
+
+    uint8_t out[BUF_SZ + PEER_HDR_PAD];
+    size_t o = 0;
+    size_t reqline_len = (size_t)(first_crlf - c->c2b) + 2;
+    if (reqline_len + ph_len >= sizeof out) return -1;
+    memcpy(out, c->c2b, reqline_len);
+    o += reqline_len;
+    if (ph_len) {
+        memcpy(out + o, peer_hdr, ph_len);
+        o += ph_len;
+    }
+
+    if (hdr_end > first_crlf) {
+        const uint8_t *p = first_crlf + 2;
+        const uint8_t *lim = hdr_end + 2; /* end of last header line's \r\n */
+        while (p < lim) {
+            const uint8_t *nl = memmem(p, (size_t)(lim - p), "\r\n", 2);
+            if (!nl) break;
+            size_t l = (size_t)(nl - p) + 2;
+            if (!hdr_name_is(p, l, "X-CCTV-Peer") && !hdr_name_is(p, l, "X-CCTV-Internal")) {
+                if (o + l > sizeof out) return -1;
+                memcpy(out + o, p, l);
+                o += l;
+            }
+            p = nl + 2;
+        }
+    }
+
+    const uint8_t *tail = hdr_end + 2; /* final \r\n plus any buffered body */
+    size_t tail_len = (size_t)(c->c2b + c->c2b_n - tail);
+    if (o + tail_len > sizeof out) return -1;
+    memcpy(out + o, tail, tail_len);
+    o += tail_len;
+
+    memcpy(c->c2b, out, o);
+    c->c2b_n = o;
+    return 0;
+}
+
 static void route_peeked(struct conn *c) {
     /* Look at request line: "GET /ca.crt HTTP/..." or "GET /ws/..." */
     if (c->c2b_n >= 12 && !memcmp(c->c2b, "GET /ca.crt ", 12) && g_ca_pem) {
@@ -486,6 +723,9 @@ static void route_peeked(struct conn *c) {
             "Content-Type: application/x-x509-ca-cert\r\n"
             "Content-Disposition: attachment; filename=\"%s-ca.crt\"\r\n"
             "Content-Length: %zu\r\n"
+            "X-Content-Type-Options: nosniff\r\n"
+            "X-Frame-Options: DENY\r\n"
+            "Cross-Origin-Resource-Policy: same-origin\r\n"
             "Cache-Control: no-store\r\n"
             "Connection: close\r\n\r\n", g_host, g_ca_len);
         c->local_len = (size_t)hn + g_ca_len;
@@ -499,6 +739,9 @@ static void route_peeked(struct conn *c) {
         return;
     }
     c->is_ws = (c->c2b_n >= 8 && !memcmp(c->c2b, "GET /ws/", 8));
+    if (!c->is_ws) {
+        if (rewrite_http_peer_headers(c) != 0) { conn_close(c); return; }
+    }
     c->bfd = connect_backend(c->is_ws ? g_ws_host : g_http_host, c->is_ws ? g_ws_port : g_http_port);
     if (c->bfd < 0) { conn_close(c); return; }
     c->st = ST_PROXY;
@@ -517,12 +760,14 @@ static void conn_step(struct conn *c, int64_t now) {
     }
 
     if (c->st == ST_PEEK) {
-        while (c->c2b_n < sizeof c->c2b) {
-            int r = mbedtls_ssl_read(&c->ssl, c->c2b + c->c2b_n, sizeof c->c2b - c->c2b_n);
+        while (c->c2b_n < BUF_SZ) {
+            int r = mbedtls_ssl_read(&c->ssl, c->c2b + c->c2b_n, BUF_SZ - c->c2b_n);
             if (r > 0) {
                 c->c2b_n += (size_t)r;
                 c->last_ms = now;
-                if (memchr(c->c2b, '\n', c->c2b_n) != NULL || c->c2b_n >= 32) {
+                int fast_route = (c->c2b_n >= 12 && !memcmp(c->c2b, "GET /ca.crt ", 12)) ||
+                                 (c->c2b_n >= 8 && !memcmp(c->c2b, "GET /ws/", 8));
+                if (fast_route || memmem(c->c2b, c->c2b_n, "\r\n\r\n", 4) != NULL) {
                     route_peeked(c);
                     break;
                 }
@@ -575,8 +820,14 @@ static void conn_step(struct conn *c, int64_t now) {
         /* 3. Backend TCP -> b2c */
         if (!c->be_eof && c->bfd >= 0 && c->b2c_n < sizeof c->b2c) {
             ssize_t r = recv(c->bfd, c->b2c + c->b2c_n, sizeof c->b2c - c->b2c_n, MSG_DONTWAIT);
-            if (r > 0) { c->b2c_n += (size_t)r; c->last_ms = now; }
-            else if (r == 0) { c->be_eof = 1; }
+            if (r > 0) {
+                c->b2c_n += (size_t)r;
+                c->last_ms = now;
+                if (c->is_ws && !c->be_checked && c->b2c_n >= 12) {
+                    c->be_checked = 1;
+                    if (!memcmp(c->b2c, "HTTP/1.1 101", 12)) c->ws_upgraded = 1;
+                }
+            } else if (r == 0) { c->be_eof = 1; }
             else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) { c->be_eof = 1; }
         }
         /* 4. b2c -> Client TLS */
@@ -597,6 +848,23 @@ static void conn_step(struct conn *c, int64_t now) {
     }
 }
 
+static int drop_root_read_only(int uid) {
+    struct __user_cap_header_struct h;
+    struct __user_cap_data_struct d[2];
+    memset(&h, 0, sizeof h);
+    memset(d, 0, sizeof d);
+    h.version = _LINUX_CAPABILITY_VERSION_3;
+    d[0].permitted = d[0].effective = (1u << CAP_DAC_READ_SEARCH);
+    if (prctl(PR_SET_KEEPCAPS, 1, 0, 0, 0) != 0) return -1;
+    if (setgroups(0, NULL) != 0) return -1;
+    if (setresgid((gid_t)uid, (gid_t)uid, (gid_t)uid) != 0) return -1;
+    if (setresuid((uid_t)uid, (uid_t)uid, (uid_t)uid) != 0) return -1;
+    if (syscall(SYS_capset, &h, d) != 0) return -1;
+    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return -1;
+    if (setuid(0) == 0 || getuid() != (uid_t)uid || geteuid() != (uid_t)uid) return -1;
+    return 0;
+}
+
 int main(int argc, char **argv) {
     const char *cert_dir = "/mnt/persist/cctv/tls";
     const char *pub_ca   = "/tmp/cctv-ca.crt";
@@ -606,12 +874,16 @@ int main(int argc, char **argv) {
     int  drop_uid        = -1;
     int  gen_only        = 0;
 
+    const char *env_pk = getenv("CCTV_PEER_KEY_PATH");
+    if (env_pk && env_pk[0]) snprintf(g_peer_key_path, sizeof g_peer_key_path, "%s", env_pk);
+
     if (gethostname(g_host, sizeof g_host - 1) != 0 || !g_host[0]) strcpy(g_host, "cctv");
     g_host[sizeof g_host - 1] = 0;
 
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--cert-dir") && i + 1 < argc) cert_dir = argv[++i];
         else if (!strcmp(argv[i], "--pub-ca") && i + 1 < argc) pub_ca = argv[++i];
+        else if (!strcmp(argv[i], "--peer-key") && i + 1 < argc) snprintf(g_peer_key_path, sizeof g_peer_key_path, "%s", argv[++i]);
         else if (!strcmp(argv[i], "--listen") && i + 1 < argc) {
             if (parse_hostport(argv[++i], listen_ip, sizeof listen_ip, &listen_port) != 0) return 2;
         } else if (!strcmp(argv[i], "--http-backend") && i + 1 < argc) {
@@ -622,7 +894,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--ip") && i + 1 < argc) snprintf(lan_ip, sizeof lan_ip, "%s", argv[++i]);
         else if (!strcmp(argv[i], "--uid") && i + 1 < argc) drop_uid = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--gen-only")) gen_only = 1;
-        else { fprintf(stderr, "usage: cctv-tlsd [--cert-dir DIR] [--pub-ca PATH] [--listen IP:PORT] [--http-backend IP:PORT] [--ws-backend IP:PORT] [--name HOST] [--ip IP] [--uid UID] [--gen-only]\n"); return 2; }
+        else { fprintf(stderr, "usage: cctv-tlsd [--cert-dir DIR] [--pub-ca PATH] [--peer-key PATH] [--listen IP:PORT] [--http-backend IP:PORT] [--ws-backend IP:PORT] [--name HOST] [--ip IP] [--uid UID] [--gen-only]\n"); return 2; }
     }
 
     signal(SIGPIPE, SIG_IGN);
@@ -656,29 +928,13 @@ int main(int argc, char **argv) {
     snprintf(srv_key_p, sizeof srv_key_p, "%s/server.key", cert_dir);
     snprintf(ca_crt_p, sizeof ca_crt_p, "%s/ca.crt", cert_dir);
 
-    mbedtls_x509_crt srv_chain;
-    mbedtls_pk_context srv_pk;
-    mbedtls_ssl_config conf;
-    mbedtls_x509_crt_init(&srv_chain);
-    mbedtls_pk_init(&srv_pk);
-    mbedtls_ssl_config_init(&conf);
-
-    if (mbedtls_x509_crt_parse_file(&srv_chain, srv_crt_p) != 0 ||
-        mbedtls_x509_crt_parse_file(&srv_chain, ca_crt_p) != 0 ||
-        mbedtls_pk_parse_keyfile(&srv_pk, srv_key_p, NULL, mbedtls_ctr_drbg_random, &drbg) != 0) {
+    g_cfg = tls_cfg_load(srv_crt_p, ca_crt_p, srv_key_p, &drbg);
+    if (!g_cfg) {
         tlog("failed loading server cert/key from %s", cert_dir);
         return 1;
     }
     g_ca_pem = read_file_str(ca_crt_p, &g_ca_len);
-
-    if (mbedtls_ssl_config_defaults(&conf, MBEDTLS_SSL_IS_SERVER, MBEDTLS_SSL_TRANSPORT_STREAM,
-                                    MBEDTLS_SSL_PRESET_DEFAULT) != 0 ||
-        mbedtls_ssl_conf_own_cert(&conf, &srv_chain, &srv_pk) != 0) {
-        tlog("ssl config failed");
-        return 1;
-    }
-    mbedtls_ssl_conf_rng(&conf, mbedtls_ctr_drbg_random, &drbg);
-    mbedtls_ssl_conf_min_tls_version(&conf, MBEDTLS_SSL_VERSION_TLS1_2);
+    peer_key_refresh(1);
 
     int lfd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
     if (lfd < 0) { perror("socket"); return 1; }
@@ -697,7 +953,7 @@ int main(int argc, char **argv) {
     }
 
     if (drop_uid > 0 && geteuid() == 0) {
-        if (setgid((gid_t)drop_uid) != 0 || setuid((uid_t)drop_uid) != 0) {
+        if (drop_root_read_only(drop_uid) != 0) {
             tlog("privilege drop to uid %d failed", drop_uid);
             close(lfd);
             return 1;
@@ -710,17 +966,44 @@ int main(int argc, char **argv) {
          g_host, lan_ip[0] ? lan_ip : "none", (int)geteuid());
 
     while (!g_stop) {
+        if (g_reload) {
+            g_reload = 0;
+            peer_key_refresh(1);
+            struct tls_cfg *nc = tls_cfg_load(srv_crt_p, ca_crt_p, srv_key_p, &drbg);
+            if (nc) {
+                struct tls_cfg *old = g_cfg;
+                g_cfg = nc;
+                tls_cfg_unref(old);
+                size_t new_ca_len = 0;
+                char *new_ca = read_file_str(ca_crt_p, &new_ca_len);
+                if (new_ca) {
+                    free(g_ca_pem);
+                    g_ca_pem = new_ca;
+                    g_ca_len = new_ca_len;
+                }
+                tlog("reloaded TLS certificate/key on SIGHUP");
+            } else {
+                tlog("SIGHUP reload failed; keeping previous TLS certificate/key");
+            }
+        }
+
         struct pollfd pfds[1 + MAX_CONNS * 2];
         int pmap[1 + MAX_CONNS * 2]; /* idx = conn index, bit 8 = backend */
         nfds_t nf = 0;
         pfds[nf].fd = lfd; pfds[nf].events = POLLIN; pmap[nf] = -1; nf++;
 
         int64_t now = now_ms();
+        int any_ssl_avail = 0;
         for (int i = 0; i < MAX_CONNS; i++) {
             struct conn *c = &g_conns[i];
             if (c->st == ST_FREE) continue;
-            int64_t lim = c->st == ST_HS ? HANDSHAKE_MS : c->is_ws ? WS_IDLE_MS : HTTP_IDLE_MS;
+            int64_t lim = c->st == ST_HS ? HANDSHAKE_MS : c->ws_upgraded ? WS_IDLE_MS : HTTP_IDLE_MS;
             if (now - c->last_ms > lim) { conn_close(c); continue; }
+
+            if ((c->st == ST_PEEK || (c->st == ST_PROXY && !c->cl_eof && c->c2b_n < sizeof c->c2b)) &&
+                mbedtls_ssl_get_bytes_avail(&c->ssl) > 0) {
+                any_ssl_avail = 1;
+            }
 
             short ce = 0;
             if (c->st == ST_HS || c->st == ST_PEEK || c->st == ST_LOCAL_RESP) {
@@ -742,7 +1025,7 @@ int main(int argc, char **argv) {
             }
         }
 
-        int pr = poll(pfds, nf, 500);
+        int pr = poll(pfds, nf, any_ssl_avail ? 0 : 500);
         if (pr < 0) {
             if (errno == EINTR) continue;
             break;
@@ -750,7 +1033,9 @@ int main(int argc, char **argv) {
         now = now_ms();
         if (pfds[0].revents & POLLIN) {
             for (;;) {
-                int cfd = accept4(lfd, NULL, NULL, SOCK_NONBLOCK | SOCK_CLOEXEC);
+                struct sockaddr_in pa;
+                socklen_t pl = sizeof pa;
+                int cfd = accept4(lfd, (struct sockaddr *)&pa, &pl, SOCK_NONBLOCK | SOCK_CLOEXEC);
                 if (cfd < 0) break;
                 int slot = -1;
                 for (int i = 0; i < MAX_CONNS; i++) if (g_conns[i].st == ST_FREE) { slot = i; break; }
@@ -762,8 +1047,12 @@ int main(int argc, char **argv) {
                 c->cfd = cfd;
                 c->bfd = -1;
                 c->last_ms = now;
+                if (pa.sin_family == AF_INET)
+                    (void)inet_ntop(AF_INET, &pa.sin_addr, c->peer_ip, sizeof c->peer_ip);
                 mbedtls_ssl_init(&c->ssl);
-                if (mbedtls_ssl_setup(&c->ssl, &conf) != 0) { conn_close(c); continue; }
+                c->cfg = g_cfg;
+                c->cfg->refs++;
+                if (mbedtls_ssl_setup(&c->ssl, &c->cfg->conf) != 0) { conn_close(c); continue; }
                 mbedtls_ssl_set_bio(&c->ssl, &c->cfd, bio_send, bio_recv, NULL);
                 conn_step(c, now);
             }
@@ -777,14 +1066,22 @@ int main(int argc, char **argv) {
             stepped[idx] = 1;
             if (g_conns[idx].st != ST_FREE) conn_step(&g_conns[idx], now);
         }
+        /* H-6: Step connections that still have buffered decrypted TLS plaintext so large POSTs never stall */
+        for (int i = 0; i < MAX_CONNS; i++) {
+            struct conn *c = &g_conns[i];
+            if (stepped[i] || c->st == ST_FREE) continue;
+            if ((c->st == ST_PEEK || (c->st == ST_PROXY && !c->cl_eof && c->c2b_n < sizeof c->c2b)) &&
+                mbedtls_ssl_get_bytes_avail(&c->ssl) > 0) {
+                conn_step(c, now);
+            }
+        }
     }
 
     for (int i = 0; i < MAX_CONNS; i++) conn_close(&g_conns[i]);
     close(lfd);
     free(g_ca_pem);
-    mbedtls_ssl_config_free(&conf);
-    mbedtls_pk_free(&srv_pk);
-    mbedtls_x509_crt_free(&srv_chain);
+    tls_cfg_unref(g_cfg);
+    mbedtls_platform_zeroize(g_peer_key, sizeof g_peer_key);
     mbedtls_ctr_drbg_free(&drbg);
     mbedtls_entropy_free(&entropy);
     return 0;

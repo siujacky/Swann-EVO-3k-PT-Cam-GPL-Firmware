@@ -3,11 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="text-scale" content="scale">
 <title>Camera Swagger / OpenAPI Docs</title>
 <style>
-:root{--bg:#F2F2F7;--card:#FFF;--fg:#1C1C1E;--sub:#636366;--line:#D1D1D6;--blue:#007AFF;--green:#248A3D;--orange:#C93400;--red:#D70015;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--r:12px}
+:root{color-scheme:light dark;--bg:#F2F2F7;--card:#FFF;--fg:#1C1C1E;--sub:#636366;--line:#D1D1D6;--blue:#007AFF;--green:#248A3D;--orange:#C93400;--red:#D70015;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--r:12px}
 @media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1C1C1E;--fg:#F2F2F7;--sub:#98989D;--line:#38383A;--blue:#0A84FF;--green:#30D158;--orange:#FF9F0A;--red:#FF453A}}
 *{box-sizing:border-box}
+:focus-visible{outline:3px solid rgba(0,122,255,.55);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 header{position:sticky;top:0;z-index:10;background:var(--card);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 header h1{margin:0;font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
@@ -36,14 +40,14 @@ label.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--
 label.fld b{color:var(--fg);font-family:var(--mono);font-size:12px}
 input.inp,select.inp,textarea.inp{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font:12.5px var(--mono)}
 .act{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
-pre.out{margin:10px 0 0;padding:10px 12px;border-radius:8px;background:rgba(0,0,0,.06);font:12px/1.45 var(--mono);overflow:auto;max-height:320px;white-space:pre-wrap;word-break:break-word}
-@media(prefers-color-scheme:dark){pre.out{background:rgba(255,255,255,.07)}}
+pre.out{margin:10px 0 0;padding:10px 12px;border-radius:8px;background:light-dark(rgba(0,0,0,.06),rgba(255,255,255,.07));font:12px/1.45 var(--mono);overflow:auto;max-height:320px;white-space:pre-wrap;word-break:break-word}
 .st{font:700 12px var(--mono);padding:2px 7px;border-radius:6px}
 .st-ok{background:rgba(36,138,61,.18);color:var(--green)}
 .st-err{background:rgba(215,0,21,.18);color:var(--red)}
 img.snap{max-width:100%;max-height:280px;border-radius:8px;margin-top:10px;border:1px solid var(--line)}
-.toast{position:fixed;bottom:18px;right:18px;background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
-.toast.on{opacity:1}
+.toast{position:fixed;bottom:18px;right:18px;background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:13px;font-weight:600;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1;visibility:visible}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
 <body>
@@ -51,8 +55,8 @@ img.snap{max-width:100%;max-height:280px;border-radius:8px;margin-top:10px;borde
   <h1><span id="title">Camera OpenAPI</span> <span class="pill" id="ver">v0.10</span></h1>
   <div class="bar">
     <a class="btn" href="/">← Camera UI</a>
-    <a class="btn" href="/openapi.json" target="_blank">openapi.json</a>
-    <button class="btn" id="copySpec">Copy OpenAPI URL</button>
+    <a class="btn" href="/openapi.json" target="_blank" rel="noopener noreferrer">openapi.json</a>
+    <button class="btn" id="copySpec" type="button">Copy OpenAPI URL</button>
   </div>
 </header>
 <main>
@@ -60,16 +64,20 @@ img.snap{max-width:100%;max-height:280px;border-radius:8px;margin-top:10px;borde
     <div><strong id="baseUrl"></strong> <span class="pill">OpenAPI 3.0.3 · Offline Swagger UI</span></div>
     <p class="desc" id="infoDesc">Loading /openapi.json…</p>
   </div>
+  <label class="sr-only" for="q">Filter API endpoints</label>
   <input class="search" id="q" type="search" placeholder="Filter endpoints, tags, or operationId (e.g. ptz, audio, snapshot, adopt, vf, rawisp)…">
   <div id="list"></div>
 </main>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 let SPEC = null;
+const blobUrls = new Set();
+function revokeAllBlobs(){for(const u of blobUrls) URL.revokeObjectURL(u); blobUrls.clear();}
+addEventListener('pagehide', revokeAllBlobs);
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),1800);}
-async function copy(s){try{await navigator.clipboard.writeText(s);toast('Copied');}catch{const ta=document.createElement('textarea');ta.value=s;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();toast('Copied');}}
+async function copy(s){const prev=document.activeElement;try{await navigator.clipboard.writeText(s);toast('Copied');}catch{const ta=document.createElement('textarea');ta.value=s;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();if(prev&&prev.focus)prev.focus();toast('Copied');}}
 $('baseUrl').textContent = location.origin;
 $('copySpec').onclick = () => copy(location.origin + '/openapi.json');
 
@@ -92,7 +100,8 @@ function buildCurl(method, path, vals, kind){
 }
 
 function render(filter){
-  const root = $('list'); root.innerHTML = '';
+  revokeAllBlobs();
+  const root = $('list'); root.replaceChildren();
   if (!SPEC) return;
   const f = (filter || '').trim().toLowerCase();
   const byTag = new Map();
@@ -107,15 +116,19 @@ function render(filter){
       byTag.get(tag).push({method:method.toUpperCase(), path, op});
     }
   }
+  const mkSpan = (cls, txt) => { const s = document.createElement('span'); s.className = cls; s.textContent = txt; return s; };
   for (const [tag, ops] of byTag.entries()){
     if (!ops.length) continue;
     const h = document.createElement('h2'); h.className = 'tag'; h.textContent = `${tag} (${ops.length})`; root.appendChild(h);
     for (const {method, path, op} of ops){
       const d = document.createElement('details'); d.className = 'op';
       const sm = document.createElement('summary');
-      sm.innerHTML = `<span class="m m-${method.toLowerCase()}">${method}</span><span class="path">${path}</span><span class="sum"></span><span class="opid"></span>`;
-      sm.querySelector('.sum').textContent = op.summary || '';
-      sm.querySelector('.opid').textContent = op.operationId || '';
+      sm.append(
+        mkSpan(`m m-${method.toLowerCase()}`, method),
+        mkSpan('path', path),
+        mkSpan('sum', op.summary || ''),
+        mkSpan('opid', op.operationId || '')
+      );
       d.appendChild(sm);
 
       const bd = document.createElement('div'); bd.className = 'body';
@@ -150,20 +163,21 @@ function render(filter){
       }
 
       const act = document.createElement('div'); act.className = 'act';
-      const runBtn = document.createElement('button'); runBtn.className='btn pri'; runBtn.textContent = 'Execute';
-      const curlBtn = document.createElement('button'); curlBtn.className='btn'; curlBtn.textContent = 'Copy curl';
+      const runBtn = document.createElement('button'); runBtn.type='button'; runBtn.className='btn pri'; runBtn.textContent = 'Execute';
+      const curlBtn = document.createElement('button'); curlBtn.type='button'; curlBtn.className='btn'; curlBtn.textContent = 'Copy curl';
       const stSpan = document.createElement('span');
       act.appendChild(runBtn); act.appendChild(curlBtn); act.appendChild(stSpan);
       bd.appendChild(act);
 
       const out = document.createElement('pre'); out.className='out'; out.hidden = true; bd.appendChild(out);
-      const img = document.createElement('img'); img.className='snap'; img.hidden = true; bd.appendChild(img);
+      const img = document.createElement('img'); img.className='snap'; img.alt = `Response image from ${path}`; img.hidden = true; bd.appendChild(img);
+      let snapUrl = '';
 
       const getVals = () => { const v={}; for (const [k,el] of Object.entries(inputs)) v[k]=el.value; return v; };
       curlBtn.onclick = () => copy(buildCurl(method, path, getVals(), fs && fs.kind));
       if (fs && fs.kind === 'binary'){ runBtn.disabled = true; runBtn.title = 'Upload binary via curl or Settings -> OTA'; }
       runBtn.onclick = async () => {
-        runBtn.disabled = true; stSpan.innerHTML = ''; out.hidden = false; img.hidden = true; out.textContent = 'Requesting…';
+        runBtn.disabled = true; stSpan.replaceChildren(); out.hidden = false; img.hidden = true; out.textContent = 'Requesting…';
         try {
           const opts = {method, credentials:'same-origin', headers:{}};
           if (method === 'POST'){
@@ -174,18 +188,20 @@ function render(filter){
             opts.body = p.toString();
           }
           const r = await fetch(path, opts);
-          stSpan.innerHTML = `<span class="st ${r.ok?'st-ok':'st-err'}">HTTP ${r.status}</span>`;
+          stSpan.replaceChildren(mkSpan(`st ${r.ok?'st-ok':'st-err'}`, `HTTP ${r.status}`));
           const ct = r.headers.get('content-type') || '';
           if (ct.startsWith('image/')){
             const blob = await r.blob();
-            img.src = URL.createObjectURL(blob); img.hidden = false;
+            if (snapUrl) { URL.revokeObjectURL(snapUrl); blobUrls.delete(snapUrl); }
+            snapUrl = URL.createObjectURL(blob); blobUrls.add(snapUrl);
+            img.src = snapUrl; img.hidden = false;
             out.textContent = `${ct} (${blob.size} bytes)`;
           } else {
             const txt = await r.text();
             try { out.textContent = JSON.stringify(JSON.parse(txt), null, 2); } catch { out.textContent = txt; }
           }
         } catch (e){
-          stSpan.innerHTML = '<span class="st st-err">ERR</span>';
+          stSpan.replaceChildren(mkSpan('st st-err', 'ERR'));
           out.textContent = String(e);
         } finally { runBtn.disabled = false; }
       };

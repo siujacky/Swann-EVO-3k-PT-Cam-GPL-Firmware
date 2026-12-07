@@ -151,7 +151,7 @@ class TestBayerCodecAndIsp(unittest.TestCase):
 
 class TestLocalServerAndMockTcpE2E(unittest.IsolatedAsyncioTestCase):
     async def test_local_server_demo_and_file_mode(self) -> None:
-        engine = RawDecodeEngine(source_mode="demo", demo_fps=25.0)
+        engine = RawDecodeEngine(source_mode="demo", demo_fps=25.0, file_root=Path(tempfile.gettempdir()))
         app = build_app(engine)
         runner = aiohttp.web.AppRunner(app)
         await runner.setup()
@@ -159,6 +159,7 @@ class TestLocalServerAndMockTcpE2E(unittest.IsolatedAsyncioTestCase):
         site = aiohttp.web.TCPSite(runner, "127.0.0.1", port)
         await site.start()
         base = f"http://127.0.0.1:{port}"
+        post_hdrs = {"X-CCTV-Request": "1"}
         try:
             async with aiohttp.ClientSession() as sess:
                 # Wait for first decoded frame
@@ -202,12 +203,13 @@ class TestLocalServerAndMockTcpE2E(unittest.IsolatedAsyncioTestCase):
                 async with sess.post(
                     f"{base}/api/isp",
                     json={"view_stage": "split_compare", "temporal_alpha": 0.4, "ccm_preset": "daylight"},
+                    headers=post_hdrs,
                 ) as r:
                     j = await r.json()
                     self.assertTrue(j["ok"])
                     self.assertEqual(j["isp"]["view_stage"], "split_compare")
 
-                async with sess.post(f"{base}/api/sensor", json={"mode": "4plane_mjpeg"}) as r:
+                async with sess.post(f"{base}/api/sensor", json={"mode": "4plane_mjpeg"}, headers=post_hdrs) as r:
                     self.assertEqual(r.status, 200)
                 for _ in range(30):
                     async with sess.get(f"{base}/api/status") as r:
@@ -240,7 +242,9 @@ class TestLocalServerAndMockTcpE2E(unittest.IsolatedAsyncioTestCase):
                     raw_path = tf.name
                 try:
                     async with sess.post(
-                        f"{base}/api/source", json={"source_mode": "file", "raw_file": raw_path}
+                        f"{base}/api/source",
+                        json={"source_mode": "file", "raw_file": raw_path},
+                        headers=post_hdrs,
                     ) as r:
                         self.assertEqual(r.status, 200)
                     for _ in range(30):
@@ -322,6 +326,7 @@ class TestLocalServerAndMockTcpE2E(unittest.IsolatedAsyncioTestCase):
                 async with sess.post(
                     f"{base}/api/sensor",
                     json={"ae_enabled": False, "mode": "4plane_mjpeg", "exp_lines": 620, "gain_code": 14},
+                    headers={"X-CCTV-Request": "1"},
                 ) as r:
                     self.assertEqual(r.status, 200)
 
@@ -367,6 +372,120 @@ class TestLocalServerAndMockTcpE2E(unittest.IsolatedAsyncioTestCase):
         await self._run_wsl_cam_tcp_e2e(
             "qemu-arm-static /mnt/c/cctv-1/webapp/raw_isp/cam/out/cam-rawcap-mock-arm", "ARMv7-QEMU"
         )
+
+
+class TestRawServerSecurity(unittest.IsolatedAsyncioTestCase):
+    async def test_guard_csrf_ssrf_traversal_and_headers(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "allowed"
+            outside = Path(td) / "outside"
+            root.mkdir()
+            outside.mkdir()
+            secret = outside / "secret.raw"
+            secret.write_bytes(b"SECRET_DATA")
+            good = root / "ok.raw"
+            good.write_bytes(b"OK_RAW")
+
+            engine = RawDecodeEngine(source_mode="demo", demo_fps=15.0, file_root=root)
+            app = build_app(engine)
+            runner = aiohttp.web.AppRunner(app)
+            await runner.setup()
+            port = _free_port()
+            site = aiohttp.web.TCPSite(runner, "127.0.0.1", port)
+            await site.start()
+            base = f"http://127.0.0.1:{port}"
+            ok_hdrs = {"X-CCTV-Request": "1"}
+            try:
+                async with aiohttp.ClientSession() as sess:
+                    # 1. Full security headers on HTML / and JSON /api/status
+                    async with sess.get(f"{base}/") as r:
+                        self.assertEqual(r.status, 200)
+                        self.assertEqual(r.headers.get("X-Content-Type-Options"), "nosniff")
+                        self.assertEqual(r.headers.get("X-Frame-Options"), "DENY")
+                        self.assertEqual(r.headers.get("Cross-Origin-Resource-Policy"), "same-origin")
+                        self.assertEqual(r.headers.get("Cross-Origin-Opener-Policy"), "same-origin")
+                        self.assertIn("script-src 'self'", r.headers.get("Content-Security-Policy", ""))
+                        self.assertIn("camera=()", r.headers.get("Permissions-Policy", ""))
+                    async with sess.get(f"{base}/api/status") as r:
+                        self.assertEqual(r.status, 200)
+                        self.assertIn("sandbox", r.headers.get("Content-Security-Policy", ""))
+                        self.assertEqual(r.headers.get("X-Content-Type-Options"), "nosniff")
+
+                    # 2. Missing X-CCTV-Request: 1 on POST -> 403
+                    for ep, payload in (
+                        ("/api/isp", {"gamma": 2.0}),
+                        ("/api/sensor", {"ir_night": 1}),
+                        ("/api/source", {"source_mode": "demo"}),
+                    ):
+                        async with sess.post(f"{base}{ep}", json=payload) as r:
+                            self.assertEqual(r.status, 403, ep)
+
+                    # 3. Foreign Origin & Sec-Fetch-Site: cross-site -> 403
+                    async with sess.post(
+                        f"{base}/api/isp",
+                        json={"gamma": 2.0},
+                        headers={"X-CCTV-Request": "1", "Origin": "http://evil.example"},
+                    ) as r:
+                        self.assertEqual(r.status, 403)
+                    async with sess.get(f"{base}/api/status", headers={"Sec-Fetch-Site": "cross-site"}) as r:
+                        self.assertEqual(r.status, 403)
+
+                    # 4. DNS-rebinding foreign Host -> 403
+                    async with sess.get(f"{base}/api/status", headers={"Host": f"evil.example:{port}"}) as r:
+                        self.assertEqual(r.status, 403)
+
+                    # 5. Foreign WS Origin on /ws/telemetry -> 403
+                    with self.assertRaises(aiohttp.WSServerHandshakeError) as cm:
+                        async with sess.ws_connect(f"{base}/ws/telemetry", origin="http://evil.example"):
+                            pass
+                    self.assertEqual(cm.exception.status, 403)
+
+                    # 6. Invalid / malformed JSON -> 400 (never 500)
+                    async with sess.post(
+                        f"{base}/api/isp",
+                        data=b"{not-valid-json",
+                        headers={"X-CCTV-Request": "1", "Content-Type": "application/json"},
+                    ) as r:
+                        self.assertEqual(r.status, 400)
+                    async with sess.post(f"{base}/api/sensor", json=["not", "a", "dict"], headers=ok_hdrs) as r:
+                        self.assertEqual(r.status, 400)
+
+                    # 7. Path traversal & absolute escape outside file_root -> 403
+                    for bad_path in (str(secret), "../outside/secret.raw", str(root / ".." / "outside" / "secret.raw")):
+                        async with sess.post(
+                            f"{base}/api/source",
+                            json={"source_mode": "file", "raw_file": bad_path},
+                            headers=ok_hdrs,
+                        ) as r:
+                            self.assertEqual(r.status, 403, bad_path)
+
+                    # Symlink escape outside file_root (when OS permits creating symlinks)
+                    link = root / "escape.raw"
+                    try:
+                        link.symlink_to(secret)
+                    except OSError:
+                        link = None
+                    if link is not None:
+                        async with sess.post(
+                            f"{base}/api/source",
+                            json={"source_mode": "file", "raw_file": "escape.raw"},
+                            headers=ok_hdrs,
+                        ) as r:
+                            self.assertEqual(r.status, 403)
+
+                    # 8. SSRF protection on tcp_host & tcp_port validation
+                    for bad_tcp in (
+                        {"source_mode": "tcp", "tcp_host": "8.8.8.8", "tcp_port": 9000},
+                        {"source_mode": "tcp", "tcp_host": "169.254.169.254", "tcp_port": 80},
+                        {"source_mode": "tcp", "tcp_host": "0.0.0.0", "tcp_port": 9000},
+                        {"source_mode": "tcp", "tcp_host": "127.0.0.1", "tcp_port": 0},
+                        {"source_mode": "tcp", "tcp_host": "127.0.0.1", "tcp_port": 70000},
+                        {"source_mode": "tcp", "tcp_host": "127.0.0.1", "tcp_port": "bad"},
+                    ):
+                        async with sess.post(f"{base}/api/source", json=bad_tcp, headers=ok_hdrs) as r:
+                            self.assertEqual(r.status, 400, bad_tcp)
+            finally:
+                await runner.cleanup()
 
 
 if __name__ == "__main__":

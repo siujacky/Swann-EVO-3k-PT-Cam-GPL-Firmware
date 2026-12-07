@@ -413,6 +413,8 @@ class RtspTcpConnection:
             if self._buf.startswith(b"RTSP/"):
                 idx = self._buf.find(b"\r\n\r\n")
                 if idx < 0:
+                    if len(self._buf) > 65536:
+                        raise ConnectionError("RTSP keepalive reply too large")
                     await self._fill(len(self._buf) + 1, timeout=timeout)
                     continue
                 head = bytes(self._buf[:idx]).decode("latin1", "replace")
@@ -424,6 +426,8 @@ class RtspTcpConnection:
                             cl = int(line.split(":", 1)[1].strip())
                         except ValueError:
                             cl = 0
+                if not 0 <= cl <= 65536:
+                    raise ConnectionError("RTSP keepalive reply too large")
                 if cl > 0:
                     await self._fill(cl, timeout=timeout)
                     del self._buf[:cl]

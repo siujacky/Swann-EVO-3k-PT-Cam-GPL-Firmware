@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="text-scale" content="scale">
 <title>cctv-sd camera</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 -3 30 30'%3E%3Crect x='-3' y='-3' width='30' height='30' rx='7' fill='%231C1C1E'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='6.5' width='13' height='11' rx='2.5'/%3E%3Cpath d='M15.5 10.5l5-3v9l-5-3z'/%3E%3C/g%3E%3C/svg%3E">
 <style>
@@ -39,9 +40,10 @@ a{color:var(--link)}
 .lbl{font-size:16px;line-height:22px;flex:none}
 .lbl.grow{flex:1}
 #ssh_keys>.cell::before,#ssh_keys+.rowbtn::before{content:"";position:absolute;top:0;right:0;left:58px;border-top:1px solid var(--sep)}
-.field{flex:1;min-width:0;border:0;background:transparent;font-size:16px;line-height:22px;color:var(--text);text-align:right;padding:2px 0;outline:none}
+.field{flex:1;min-width:0;border:0;background:transparent;font-size:16px;line-height:22px;color:var(--text);text-align:right;padding:2px 0}
 .field::placeholder{color:var(--sub);opacity:1}
-.field:focus{color:var(--link)}
+.field:focus{color:var(--link);outline:none}
+.field:focus-visible{outline:3px solid rgba(0,113,227,.55);outline-offset:2px;border-radius:4px}
 select.field{appearance:none;-webkit-appearance:none;cursor:pointer;text-align-last:right;padding-right:2px;max-width:62%}
 textarea.field{text-align:left;resize:vertical;min-height:84px;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:13px;line-height:18px}
 .k{font-size:14.5px;line-height:20px;flex:none;width:142px}
@@ -104,9 +106,9 @@ textarea.field{text-align:left;resize:vertical;min-height:84px;font-family:ui-mo
 .pslot{border-radius:10px;background:var(--fill);padding:8px;display:flex;flex-direction:column;gap:5px}
 .pslot.saved{background:var(--tint)}
 .pacts{display:flex;gap:4px}
-.pacts button{flex:1;border:0;border-radius:6px;padding:5px 4px;font-size:12px;font-weight:600;cursor:pointer;background:var(--card);color:var(--text)}
+.pacts button{flex:1;min-width:24px;min-height:24px;border:0;border-radius:6px;padding:5px 4px;font-size:12px;font-weight:600;cursor:pointer;background:var(--card);color:var(--text)}
 .pacts button.go{background:var(--accent);color:#fff}
-.pacts button.del{flex:0 0 24px;color:var(--red)}
+.pacts button.del{flex:0 0 24px;min-width:24px;min-height:24px;color:var(--red)}
 .arow{display:flex;align-items:center;gap:10px;font-size:13.5px}
 .arow input[type=range]{flex:1;accent-color:var(--accent)}
 .link{flex:none;min-height:40px;padding:0 6px;border:0;background:transparent;color:var(--link);font-size:15px;cursor:pointer}
@@ -134,18 +136,21 @@ pre{margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:var(--cod
 .tab .ic{width:24px;height:24px;stroke-width:1.8}
 .tab.sel,.tab:hover{color:var(--link)}
 .side{display:none}
-.scrim{position:fixed;inset:0;z-index:10;background:var(--scrim);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 8px calc(16px + env(safe-area-inset-bottom));gap:8px}
-.sheet{width:100%;max-width:420px;background:var(--sheet);border-radius:14px;overflow:hidden;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.scrim{position:fixed;inset:0;z-index:10;background:var(--scrim);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 8px calc(16px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+.sheetwrap{width:100%;max-width:420px;display:flex;flex-direction:column;gap:8px}
+.sheet{width:100%;background:var(--sheet);border-radius:14px;overflow:hidden;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 .sheet p{padding:14px 16px;text-align:center;font-size:13px;line-height:18px;color:var(--sub);border-bottom:1px solid var(--sep)}
 .sheet button{display:block;width:100%;min-height:54px;border:0;background:transparent;font-size:18px;cursor:pointer;color:var(--link)}
 .sheet button.red{color:var(--red)}
-.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:11;padding:10px 18px;border-radius:20px;background:var(--text);color:var(--bg);font-size:14.5px;font-weight:600}
+.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:11;padding:10px 18px;border-radius:20px;background:var(--text);color:var(--bg);font-size:14.5px;font-weight:600;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s}
+.toast.on{opacity:1;visibility:visible}
 .qrwrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 16px}
 .qrbox{width:220px;height:220px;background:#FFFFFF;border-radius:12px;padding:8px;box-shadow:0 1px 4px rgba(0,0,0,.14)}
 .qrbox svg{width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:reduce){.sw,.sw::after,.vuf,details.log summary .ic,.toast{transition:none}}
 @media (min-width:900px){
-  .app{display:flex;align-items:flex-start;min-height:100vh}
-  .side{display:flex;flex-direction:column;gap:14px;position:sticky;top:0;width:250px;height:100vh;overflow:auto;flex:none;padding:20px 12px;background:var(--side);border-right:1px solid var(--sep)}
+  .app{display:flex;align-items:flex-start;min-height:100dvh}
+  .side{display:flex;flex-direction:column;gap:14px;position:sticky;top:0;width:250px;height:100dvh;overflow:auto;flex:none;padding:20px 12px;background:var(--side);border-right:1px solid var(--sep)}
   .side .me{display:flex;align-items:center;gap:12px;padding:0 8px}
   .side .me .badge{width:42px;height:42px;border-radius:12px;background:var(--card);box-shadow:0 0 0 1px var(--sep)}
   .nav{display:flex;align-items:center;gap:10px;min-height:38px;padding:0 10px;border-radius:9px;color:var(--text);text-decoration:none;font-size:14.5px}
@@ -202,20 +207,20 @@ pre{margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:var(--cod
 <div class="app">
   <aside class="side" aria-label="Camera">
     <div class="me">
-      <span class="badge"><svg class="ic" style="width:24px;height:24px;stroke-width:1.8"><use href="#i-video"/></svg></span>
+      <span class="badge"><svg class="ic" aria-hidden="true" style="width:24px;height:24px;stroke-width:1.8"><use href="#i-video"/></svg></span>
       <div style="min-width:0"><p id="side_name" style="font-size:15px;font-weight:600">cctv-sd</p><p class="subt" id="side_sub"></p></div>
     </div>
     <nav aria-label="Sections" style="display:flex;flex-direction:column;gap:2px">
-      <a class="nav" href="#live" data-route="live"><span class="tile" style="background:#1C1C1E"><svg class="ic"><use href="#i-video"/></svg></span>Live View &amp; Talk</a>
-      <a class="nav" href="#vf" data-route="vf"><span class="tile" style="background:#AF52DE"><svg class="ic"><use href="#i-spark"/></svg></span>Non-Vendor / VF</a>
-      <a class="nav" href="#camera" data-route="camera"><span class="tile" style="background:#8E8E93"><svg class="ic"><use href="#i-tag"/></svg></span>Camera</a>
-      <a class="nav" href="#wifi" data-route="wifi"><span class="tile" style="background:#0A7AFF"><svg class="ic"><use href="#i-wifi"/></svg></span>Wi-Fi</a>
-      <a class="nav" href="#ip" data-route="ip"><span class="tile" style="background:#2E9E4F"><svg class="ic"><use href="#i-net"/></svg></span>IP address</a>
-      <a class="nav" href="#time" data-route="time"><span class="tile" style="background:#636366"><svg class="ic"><use href="#i-clock"/></svg></span>Time</a>
-      <a class="nav" href="#password" data-route="password"><span class="tile" style="background:#636366"><svg class="ic"><use href="#i-lock"/></svg></span>Password</a>
-      <a class="nav" href="#ssh" data-route="ssh"><span class="tile" style="background:#3A3A3C"><svg class="ic"><use href="#i-term"/></svg></span>Remote access</a>
-      <a class="nav" href="#system" data-route="system"><span class="tile" style="background:#5E5CE6"><svg class="ic"><use href="#i-chip"/></svg></span>System</a>
-      <a class="nav" href="#debug" data-route="debug"><span class="tile" style="background:#C04F0A"><svg class="ic"><use href="#i-pulse"/></svg></span>Debug</a>
+      <a class="nav" href="#live" data-route="live"><span class="tile" style="background:#1C1C1E"><svg class="ic" aria-hidden="true"><use href="#i-video"/></svg></span>Live View &amp; Talk</a>
+      <a class="nav" href="#vf" data-route="vf"><span class="tile" style="background:#AF52DE"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg></span>Non-Vendor / VF</a>
+      <a class="nav" href="#camera" data-route="camera"><span class="tile" style="background:#8E8E93"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg></span>Camera</a>
+      <a class="nav" href="#wifi" data-route="wifi"><span class="tile" style="background:#0A7AFF"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></span>Wi-Fi</a>
+      <a class="nav" href="#ip" data-route="ip"><span class="tile" style="background:#2E9E4F"><svg class="ic" aria-hidden="true"><use href="#i-net"/></svg></span>IP address</a>
+      <a class="nav" href="#time" data-route="time"><span class="tile" style="background:#636366"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></span>Time</a>
+      <a class="nav" href="#password" data-route="password"><span class="tile" style="background:#636366"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span>Password</a>
+      <a class="nav" href="#ssh" data-route="ssh"><span class="tile" style="background:#3A3A3C"><svg class="ic" aria-hidden="true"><use href="#i-term"/></svg></span>Remote access</a>
+      <a class="nav" href="#system" data-route="system"><span class="tile" style="background:#5E5CE6"><svg class="ic" aria-hidden="true"><use href="#i-chip"/></svg></span>System</a>
+      <a class="nav" href="#debug" data-route="debug"><span class="tile" style="background:#C04F0A"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg></span>Debug</a>
     </nav>
   </aside>
 
@@ -235,34 +240,34 @@ pre{margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:var(--cod
       <!-- LIVE VIDEO + 2-WAY AUDIO (on-camera cctv-mediad :8081) -->
       <section class="player" aria-label="Live view and 2-way talk">
         <div class="stage" id="vstage">
-          <video id="lvid" autoplay muted playsinline></video>
+          <video id="lvid" width="960" height="720" autoplay muted playsinline></video>
           <div class="hud"><span class="hbadge off" id="sbadge"><span class="ldot"></span><span id="smeta">Connecting live view…</span></span></div>
           <div class="vov" id="vov">
             <p id="vov_t" style="font-size:14.5px;font-weight:600">Connecting to on-camera live stream…</p>
-            <button class="btn sm" id="vrecon">Reconnect</button>
+            <button class="btn sm" id="vrecon" type="button">Reconnect</button>
           </div>
         </div>
         <div class="pbar">
           <div class="seg" style="width:auto;min-width:210px" role="group" aria-label="Stream quality">
-            <button id="msd" aria-pressed="true">View 960×720</button>
-            <button id="mhd" aria-pressed="false">Detail HD</button>
+            <button id="msd" type="button" aria-pressed="true">View 960×720</button>
+            <button id="mhd" type="button" aria-pressed="false">Detail HD</button>
           </div>
           <div class="ag">
-            <button class="btn sm sec" id="bsnap">Snapshot</button>
-            <button class="btn sm sec" id="bfull">Fullscreen</button>
+            <button class="btn sm sec" id="bsnap" type="button">Snapshot</button>
+            <button class="btn sm sec" id="bfull" type="button">Fullscreen</button>
           </div>
         </div>
         <div class="abar">
           <div class="ag">
-            <button class="btn sm sec" id="blisten" aria-pressed="false"><svg class="ic" style="width:15px;height:15px"><use href="#i-vol"/></svg><span id="blisten_t">Listen</span></button>
-            <input type="range" id="vlisten" min="0" max="150" value="100" style="width:76px;accent-color:var(--accent)">
-            <div class="vu"><div class="vuf" id="vurx"></div></div>
+            <button class="btn sm sec" id="blisten" type="button" aria-pressed="false"><svg class="ic" aria-hidden="true" style="width:15px;height:15px"><use href="#i-vol"/></svg><span id="blisten_t">Listen</span></button>
+            <input type="range" id="vlisten" aria-label="Listen volume" min="0" max="150" value="100" style="width:76px;accent-color:var(--accent)">
+            <div class="vu" aria-hidden="true"><div class="vuf" id="vurx"></div></div>
             <span class="subt" id="dbrx" style="font-variant-numeric:tabular-nums">–</span>
           </div>
           <div class="ag">
-            <button class="btn sm" id="bptt"><svg class="ic" style="width:15px;height:15px"><use href="#i-mic"/></svg><span id="bptt_t">Hold to Talk</span></button>
-            <button class="btn sm sec" id="btlock" aria-pressed="false">Lock</button>
-            <div class="vu"><div class="vuf tx" id="vutx"></div></div>
+            <button class="btn sm" id="bptt" type="button"><svg class="ic" aria-hidden="true" style="width:15px;height:15px"><use href="#i-mic"/></svg><span id="bptt_t">Hold to Talk</span></button>
+            <button class="btn sm sec" id="btlock" type="button" aria-pressed="false">Lock</button>
+            <div class="vu" aria-hidden="true"><div class="vuf tx" id="vutx"></div></div>
           </div>
         </div>
         <div class="cell" style="min-height:36px;padding:6px 14px;border-top:1px solid var(--sep)">
@@ -279,29 +284,29 @@ pre{margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:var(--cod
       </section>
 
       <section class="glance" aria-label="At a glance">
-        <div class="stat"><p class="kk"><svg class="ic"><use href="#i-wifi"/></svg>Wi-Fi</p><p class="vv" id="g_wifi">–</p><p class="subt" id="g_wifi2"></p></div>
-        <div class="stat"><p class="kk"><svg class="ic"><use href="#i-pulse"/></svg>Router</p><p class="vv" id="g_ping">–</p><p class="subt" id="g_ping2"></p></div>
-        <div class="stat"><p class="kk"><svg class="ic"><use href="#i-shield"/></svg>Watchdog</p><p class="vv" id="g_wd">–</p><p class="subt" id="g_wd2"></p></div>
-        <div class="stat"><p class="kk"><svg class="ic"><use href="#i-clock"/></svg>Clock</p><p class="vv" id="g_clock">–</p><p class="subt" id="g_clock2"></p></div>
+        <div class="stat"><p class="kk"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg>Wi-Fi</p><p class="vv" id="g_wifi">–</p><p class="subt" id="g_wifi2"></p></div>
+        <div class="stat"><p class="kk"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg>Router</p><p class="vv" id="g_ping">–</p><p class="subt" id="g_ping2"></p></div>
+        <div class="stat"><p class="kk"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>Watchdog</p><p class="vv" id="g_wd">–</p><p class="subt" id="g_wd2"></p></div>
+        <div class="stat"><p class="kk"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>Clock</p><p class="vv" id="g_clock">–</p><p class="subt" id="g_clock2"></p></div>
       </section>
 
       <section>
         <h2 class="hdr">Pan and tilt</h2>
         <div class="group" style="padding:18px 16px 14px;display:flex;flex-direction:column;align-items:center;gap:12px">
           <div class="dpad">
-            <button class="dbtn" style="top:4px;left:75px" data-m="up" aria-label="Tilt up"><svg class="ic"><use href="#i-up"/></svg></button>
-            <button class="dbtn" style="top:75px;left:4px" data-m="left" aria-label="Pan left"><svg class="ic"><use href="#i-left"/></svg></button>
-            <button class="dbtn" style="top:75px;left:146px" data-m="right" aria-label="Pan right"><svg class="ic"><use href="#i-right"/></svg></button>
-            <button class="dbtn" style="top:146px;left:75px" data-m="down" aria-label="Tilt down"><svg class="ic"><use href="#i-down"/></svg></button>
-            <button class="home" id="home" aria-label="Go to the home position"><svg class="ic"><use href="#i-home"/></svg>Home</button>
+            <button class="dbtn" type="button" style="top:4px;left:75px" data-m="up" aria-label="Tilt up"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg></button>
+            <button class="dbtn" type="button" style="top:75px;left:4px" data-m="left" aria-label="Pan left"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg></button>
+            <button class="dbtn" type="button" style="top:75px;left:146px" data-m="right" aria-label="Pan right"><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></button>
+            <button class="dbtn" type="button" style="top:146px;left:75px" data-m="down" aria-label="Tilt down"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></button>
+            <button class="home" type="button" id="home" aria-label="Go to the home position"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Home</button>
           </div>
           <p class="subt" id="pos" style="font-variant-numeric:tabular-nums">Hold an arrow to move</p>
-          <div class="arow" style="width:100%;max-width:300px"><span class="subt">Speed</span><input type="range" id="pspd" min="0.2" max="1" step="0.1" value="0.6"><span class="subt" id="pspd_v">0.6</span></div>
+          <div class="arow" style="width:100%;max-width:300px"><label class="subt" for="pspd">Speed</label><input type="range" id="pspd" min="0.2" max="1" step="0.1" value="0.6"><span class="subt" id="pspd_v">0.6</span></div>
         </div>
         <div class="group" style="margin-top:12px">
-          <button class="rowbtn" id="sethome"><svg class="ic" style="width:20px;height:20px"><use href="#i-home"/></svg>Set Current Position as Home</button>
-          <button class="rowbtn" id="calib"><svg class="ic" style="width:20px;height:20px"><use href="#i-restart"/></svg>Calibrate Pan/Tilt</button>
-          <button class="rowbtn red" id="cabort" hidden><svg class="ic" style="width:20px;height:20px"><use href="#i-dot"/></svg>Abort Calibration</button>
+          <button class="rowbtn" type="button" id="sethome"><svg class="ic" aria-hidden="true" style="width:20px;height:20px"><use href="#i-home"/></svg>Set Current Position as Home</button>
+          <button class="rowbtn" type="button" id="calib"><svg class="ic" aria-hidden="true" style="width:20px;height:20px"><use href="#i-restart"/></svg>Calibrate Pan/Tilt</button>
+          <button class="rowbtn red" type="button" id="cabort" hidden><svg class="ic" aria-hidden="true" style="width:20px;height:20px"><use href="#i-dot"/></svg>Abort Calibration</button>
         </div>
         <p class="msg" id="msg_ptz" role="status"></p>
       </section>
@@ -311,9 +316,9 @@ pre{margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:var(--cod
         <div class="group">
           <div class="pgrid" id="pgrid"></div>
           <div style="padding:12px 14px;border-top:1px solid var(--sep);display:flex;flex-direction:column;gap:8px">
-            <div class="arow"><span>Pan</span><input type="range" id="apan" min="-1" max="1" step="0.05" value="0"><span class="subt" id="apan_v">0.00</span></div>
-            <div class="arow"><span>Tilt</span><input type="range" id="atilt" min="-1" max="1" step="0.05" value="0"><span class="subt" id="atilt_v">0.00</span></div>
-            <div><button class="btn sm" id="babs">Move to Coordinates</button></div>
+            <div class="arow"><label for="apan">Pan</label><input type="range" id="apan" min="-1" max="1" step="0.05" value="0"><span class="subt" id="apan_v">0.00</span></div>
+            <div class="arow"><label for="atilt">Tilt</label><input type="range" id="atilt" min="-1" max="1" step="0.05" value="0"><span class="subt" id="atilt_v">0.00</span></div>
+            <div><button class="btn sm" type="button" id="babs">Move to Coordinates</button></div>
           </div>
         </div>
       </section>
@@ -321,17 +326,17 @@ pre{margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:var(--cod
       <section>
         <h2 class="hdr">Video streams &amp; Non-Vendor Endpoints</h2>
         <div class="group">
-          <div class="cell"><div class="grow"><p class="title">Viewing · 960 × 720</p><p class="mono" id="rtsp"></p></div><button class="iconbtn" data-copy="rtsp" aria-label="Copy viewing RTSP"><svg class="ic"><use href="#i-copy"/></svg></button></div>
-          <div class="cell"><div class="grow"><p class="title">Detail · HD</p><p class="mono" id="rtsp_hd"></p></div><button class="iconbtn" data-copy="rtsp_hd" aria-label="Copy detail RTSP"><svg class="ic"><use href="#i-copy"/></svg></button></div>
-          <div class="cell"><div class="grow"><p class="title">JPEG Snapshot (vf stack)</p><p class="mono" id="usnap"></p></div><button class="iconbtn" data-copy="usnap" aria-label="Copy snapshot URL"><svg class="ic"><use href="#i-copy"/></svg></button></div>
+          <div class="cell"><div class="grow"><p class="title">Viewing · 960 × 720</p><p class="mono" id="rtsp"></p></div><button type="button" class="iconbtn" data-copy="rtsp" aria-label="Copy viewing RTSP"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+          <div class="cell"><div class="grow"><p class="title">Detail · HD</p><p class="mono" id="rtsp_hd"></p></div><button type="button" class="iconbtn" data-copy="rtsp_hd" aria-label="Copy detail RTSP"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+          <div class="cell"><div class="grow"><p class="title">JPEG Snapshot (vf stack)</p><p class="mono" id="usnap"></p></div><button type="button" class="iconbtn" data-copy="usnap" aria-label="Copy snapshot URL"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
         </div>
       </section>
 
       <section>
         <h2 class="hdr">Smart features &amp; Detected now</h2>
         <div class="group">
-          <div class="cell"><div class="grow"><p class="title">Auto-tracking</p><p class="subt">Turns to follow a person</p></div><button class="sw" id="tracking" role="switch" aria-checked="false" aria-label="Auto-tracking"></button></div>
-          <div class="cell"><div class="grow"><p class="title">Detection boxes</p><p class="subt">Draws a box around people in the video</p></div><button class="sw" id="highlight" role="switch" aria-checked="false" aria-label="Detection boxes"></button></div>
+          <div class="cell"><div class="grow"><p class="title">Auto-tracking</p><p class="subt">Turns to follow a person</p></div><button type="button" class="sw" id="tracking" role="switch" aria-checked="false" aria-label="Auto-tracking"></button></div>
+          <div class="cell"><div class="grow"><p class="title">Detection boxes</p><p class="subt">Draws a box around people in the video</p></div><button type="button" class="sw" id="highlight" role="switch" aria-checked="false" aria-label="Detection boxes"></button></div>
           <div class="chips" id="ev" aria-live="polite" style="border-top:1px solid var(--sep)"></div>
         </div>
         <p class="foot">Changing tracking or boxes restarts the video for about a minute. Fall and presence come from an external sensor, when one is connected.</p>
@@ -342,7 +347,7 @@ pre{margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:var(--cod
     <section class="view" id="v_vf" aria-label="Vendor-Free Controls" hidden>
       <h1 class="large">Non-Vendor / VF Controls</h1>
       <div class="card">
-        <span class="badge"><svg class="ic" style="width:22px;height:22px"><use href="#i-spark"/></svg></span>
+        <span class="badge"><svg class="ic" aria-hidden="true" style="width:22px;height:22px"><use href="#i-spark"/></svg></span>
         <div style="display:flex;flex-direction:column;gap:4px">
           <p style="font-weight:600" id="vf_t">Checking media stack…</p>
           <p class="subt" id="vf_sub">Live ISP/IR day-night, VENC bitrates/QP, hardware JPEG snapshots, audio gain/volume, and NPU settings (<code>vf.conf</code> / <code>capture.conf</code>).</p>
@@ -356,14 +361,14 @@ pre{margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:var(--cod
               <p class="title">Raw Open-ISP Mode (port 9000)</p>
               <p class="subt" id="rawisp_st">Off — normal H.264 / RTSP streaming active</p>
             </div>
-            <button class="sw" id="rawisp_sw" role="switch" aria-checked="false" aria-label="Raw Open-ISP Mode (port 9000)"></button>
+            <button type="button" class="sw" id="rawisp_sw" role="switch" aria-checked="false" aria-label="Raw Open-ISP Mode (port 9000)"></button>
           </div>
           <div class="cell" id="rawisp_row" hidden>
             <div class="grow">
               <p class="title">PC Open-ISP command (10-bit GRBG Bayer)</p>
               <p class="mono" id="rawisp_cmd"></p>
             </div>
-            <button class="iconbtn" id="rawisp_copy" aria-label="Copy Open-ISP command"><svg class="ic"><use href="#i-copy"/></svg></button>
+            <button type="button" class="iconbtn" id="rawisp_copy" aria-label="Copy Open-ISP command"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg></button>
           </div>
         </div>
         <p class="foot">Stops normal H.264 / RTSP streaming to give <code>cam-rawcap</code> exclusive access to the MIS4001 sensor on TCP port 9000 (authenticated with a one-time session token). Turn Off to resume normal video instantly.</p>
@@ -380,32 +385,33 @@ pre{margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:var(--cod
       <section id="p_camera" aria-label="Camera">
         <h2 class="hdr">Camera</h2>
         <div class="group icons">
-          <div class="cell"><span class="tile" style="background:#8E8E93"><svg class="ic"><use href="#i-video"/></svg></span><label class="lbl" for="name">Name</label><input id="name" class="field" maxlength="32" pattern="[a-z0-9\-]+" autocapitalize="off" spellcheck="false"></div>
-          <div class="cell"><span class="tile" style="background:#E8710A"><svg class="ic"><use href="#i-tag"/></svg></span><label class="lbl" for="label">Video watermark / label</label><input id="label" class="field" maxlength="24" pattern="[A-Za-z0-9 ._:#\(\)\-]*" placeholder="Model name"></div>
-          <div class="cell"><span class="tile" style="background:#0A7AFF"><svg class="ic"><use href="#i-globe"/></svg></span><label class="lbl" for="tz">Time zone</label><select id="tz" class="field"></select><svg class="ic" style="width:14px;height:14px;stroke-width:2.4;color:var(--sub)"><use href="#i-down"/></svg></div>
-          <button class="rowbtn" id="tzmine" hidden><span class="tile" style="background:transparent"></span><span id="tzmine_t"></span></button>
-          <div class="cell"><span class="tile" style="background:#C98A00"><svg class="ic"><use href="#i-bulb"/></svg></span><div class="grow"><p class="title">Status light</p><p class="subt">Off keeps the camera dark at night</p></div><button class="sw" id="led" role="switch" aria-checked="false" aria-label="Status light"></button></div>
-          <div class="cell"><span class="tile" style="background:#5E5CE6"><svg class="ic"><use href="#i-swaph"/></svg></span><p class="title grow">Invert pan</p><button class="sw" id="pan_invert" role="switch" aria-checked="false" aria-label="Invert pan"></button></div>
-          <div class="cell"><span class="tile" style="background:#5E5CE6"><svg class="ic"><use href="#i-swapv"/></svg></span><p class="title grow">Invert tilt</p><button class="sw" id="tilt_invert" role="switch" aria-checked="false" aria-label="Invert tilt"></button></div>
-          <div class="cell"><span class="tile" style="background:#3A3A3C"><svg class="ic"><use href="#i-restart"/></svg></span><label class="lbl" for="ptz_calibrate">Boot PTZ calibration</label><select id="ptz_calibrate" class="field"><option value="auto">onvifd (auto)</option><option value="app">vendor app (app)</option><option value="off">disabled (off)</option></select></div>
-          <div class="cell"><span class="tile" style="background:#2E9E4F"><svg class="ic"><use href="#i-shield"/></svg></span><div class="grow"><p class="title">Live media in the browser</p><p class="subt">Video, sound and talk on this page (port 8081). Off closes it at once</p></div><button class="sw" id="mediad" role="switch" aria-checked="false" aria-label="Live media in the browser"></button></div>
+          <div class="cell"><span class="tile" style="background:#8E8E93"><svg class="ic" aria-hidden="true"><use href="#i-video"/></svg></span><label class="lbl" for="name">Name</label><input id="name" class="field" maxlength="32" pattern="[a-z0-9\-]+" autocapitalize="off" spellcheck="false"></div>
+          <div class="cell"><span class="tile" style="background:#E8710A"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg></span><label class="lbl" for="label">Video watermark / label</label><input id="label" class="field" maxlength="24" pattern="[A-Za-z0-9 ._:#\(\)\-]*" placeholder="Model name"></div>
+          <div class="cell"><span class="tile" style="background:#0A7AFF"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></span><label class="lbl" for="tz">Time zone</label><select id="tz" class="field"></select><svg class="ic" aria-hidden="true" style="width:14px;height:14px;stroke-width:2.4;color:var(--sub)"><use href="#i-down"/></svg></div>
+          <button type="button" class="rowbtn" id="tzmine" hidden><span class="tile" style="background:transparent"></span><span id="tzmine_t"></span></button>
+          <div class="cell"><span class="tile" style="background:#C98A00"><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg></span><div class="grow"><p class="title">Status light</p><p class="subt">Off keeps the camera dark at night</p></div><button type="button" class="sw" id="led" role="switch" aria-checked="false" aria-label="Status light"></button></div>
+          <div class="cell"><span class="tile" style="background:#5E5CE6"><svg class="ic" aria-hidden="true"><use href="#i-swaph"/></svg></span><p class="title grow">Invert pan</p><button type="button" class="sw" id="pan_invert" role="switch" aria-checked="false" aria-label="Invert pan"></button></div>
+          <div class="cell"><span class="tile" style="background:#5E5CE6"><svg class="ic" aria-hidden="true"><use href="#i-swapv"/></svg></span><p class="title grow">Invert tilt</p><button type="button" class="sw" id="tilt_invert" role="switch" aria-checked="false" aria-label="Invert tilt"></button></div>
+          <div class="cell"><span class="tile" style="background:#3A3A3C"><svg class="ic" aria-hidden="true"><use href="#i-restart"/></svg></span><label class="lbl" for="ptz_calibrate">Boot PTZ calibration</label><select id="ptz_calibrate" class="field"><option value="auto">onvifd (auto)</option><option value="app">vendor app (app)</option><option value="off">disabled (off)</option></select></div>
+          <div class="cell"><span class="tile" style="background:#2E9E4F"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><div class="grow"><p class="title">Live media in the browser</p><p class="subt">Video, sound and talk on this page (port 8081). Off closes it at once</p></div><button type="button" class="sw" id="mediad" role="switch" aria-checked="false" aria-label="Live media in the browser"></button></div>
         </div>
         <p class="foot">The name also works as <b id="name_local">name.local</b> and in the router’s device list (letters, digits and -). The label (up to 24 characters) shows at the bottom left of the video. Changing the label or the time zone restarts the video for about a minute.</p>
-        <button class="btn" id="save_cam">Save</button><p class="msg" id="msg_cam" role="status"></p>
+        <button type="button" class="btn" id="save_cam">Save</button><p class="msg" id="msg_cam" role="status"></p>
       </section>
+
 
       <section id="p_wifi" aria-label="Wi-Fi">
         <h2 class="hdr">Wi-Fi</h2>
         <div class="group icons">
-          <div class="cell"><span class="tile" style="background:#0A7AFF"><svg class="ic"><use href="#i-wifi"/></svg></span><div class="grow"><p class="title" id="cur_ssid">–</p><p class="subt" id="cur_sig"></p></div><svg class="ic" style="color:var(--link);stroke-width:2.4"><use href="#i-check"/></svg></div>
-          <button class="rowbtn" id="scan"><span class="tile" style="background:transparent"></span><span class="grow">Choose another network…</span><svg class="ic" style="width:13px;height:13px;stroke-width:2.6;color:var(--sub)"><use href="#i-next"/></svg></button>
-          <button class="rowbtn" id="qr_open"><span class="tile" style="background:#34C759"><svg class="ic"><use href="#i-qr"/></svg></span><span class="grow">Show Wi-Fi QR (camera / phone)…</span><svg class="ic" style="width:13px;height:13px;stroke-width:2.6;color:var(--sub)"><use href="#i-next"/></svg></button>
+          <div class="cell"><span class="tile" style="background:#0A7AFF"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></span><div class="grow"><p class="title" id="cur_ssid">–</p><p class="subt" id="cur_sig"></p></div><svg class="ic" aria-hidden="true" style="color:var(--link);stroke-width:2.4"><use href="#i-check"/></svg></div>
+          <button type="button" class="rowbtn" id="scan"><span class="tile" style="background:transparent"></span><span class="grow">Choose another network…</span><svg class="ic" aria-hidden="true" style="width:13px;height:13px;stroke-width:2.6;color:var(--sub)"><use href="#i-next"/></svg></button>
+          <button type="button" class="rowbtn" id="qr_open"><span class="tile" style="background:#34C759"><svg class="ic" aria-hidden="true"><use href="#i-qr"/></svg></span><span class="grow">Show Wi-Fi QR (camera / phone)…</span><svg class="ic" aria-hidden="true" style="width:13px;height:13px;stroke-width:2.6;color:var(--sub)"><use href="#i-next"/></svg></button>
         </div>
         <div id="wifi_qr_box" hidden style="margin-top:16px">
           <h2 class="hdr">Standard WIFI: QR code (generated locally)</h2>
           <div class="group">
             <div class="cell"><label class="lbl" for="q_ssid">Network</label><input id="q_ssid" class="field" maxlength="32" placeholder="SSID" autocapitalize="off" spellcheck="false"></div>
-            <div class="cell"><label class="lbl" for="q_pass">Password</label><input id="q_pass" class="field" type="password" maxlength="63" autocomplete="off" placeholder="Empty for open network"><button class="iconbtn" id="q_show" type="button" aria-label="Show QR password" aria-pressed="false"><svg class="ic"><use href="#i-eye"/></svg></button></div>
+            <div class="cell"><label class="lbl" for="q_pass">Password</label><input id="q_pass" class="field" type="password" maxlength="63" autocomplete="off" placeholder="Empty for open network"><button class="iconbtn" id="q_show" type="button" aria-label="Show QR password" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button></div>
             <div class="cell" style="justify-content:flex-end;gap:8px"><button class="btn sm sec" id="q_clear" type="button">Clear</button><button class="btn sm" id="q_make" type="button">Generate QR</button></div>
             <div class="qrwrap" id="q_out" hidden>
               <div class="qrbox" id="q_svg"></div>
@@ -421,10 +427,10 @@ pre{margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:var(--cod
           <div class="group" id="aps"></div>
           <div class="group" style="margin-top:12px">
             <div class="cell"><label class="lbl" for="w_ssid">Network</label><input id="w_ssid" class="field" maxlength="32" placeholder="Pick above or type" autocapitalize="off" spellcheck="false"></div>
-            <div class="cell"><label class="lbl" for="w_pass">Password</label><input id="w_pass" class="field" type="password" maxlength="63" autocomplete="new-password" placeholder="Empty for an open network"><button class="iconbtn" id="w_show" aria-label="Show the password" aria-pressed="false"><svg class="ic"><use href="#i-eye"/></svg></button></div>
+            <div class="cell"><label class="lbl" for="w_pass">Password</label><input id="w_pass" class="field" type="password" maxlength="63" autocomplete="off" placeholder="Empty for an open network"><button class="iconbtn" id="w_show" type="button" aria-label="Show the password" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button></div>
             <div class="cell"><label class="lbl" for="w_qr">WIFI: QR</label><input id="w_qr" class="field" placeholder="Paste WIFI:T:WPA;S:…;P:…;;" autocapitalize="off" spellcheck="false"><button class="btn sm sec" id="w_qr_fill" type="button">Fill</button></div>
           </div>
-          <button class="btn" id="w_save">Join Network</button>
+          <button type="button" class="btn" id="w_save">Join Network</button>
         </div>
         <p class="foot">The camera tries a new network first. If it cannot join within a minute, it goes back to the current one. Only 2.4 GHz networks work.</p>
         <p class="msg" id="msg_wifi" role="status"></p>
@@ -433,7 +439,7 @@ pre{margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:var(--cod
       <section id="p_ip" aria-label="IP address">
         <h2 class="hdr">IP address</h2>
         <div class="group">
-          <div class="cell" style="padding:10px 12px"><div class="seg" role="group"><button id="mode_dhcp" aria-pressed="true">Automatic (DHCP)</button><button id="mode_static" aria-pressed="false">Fixed</button></div></div>
+          <div class="cell" style="padding:10px 12px"><div class="seg" role="group"><button type="button" id="mode_dhcp" aria-pressed="true">Automatic (DHCP)</button><button type="button" id="mode_static" aria-pressed="false">Fixed</button></div></div>
           <div id="static_box" hidden>
             <div class="cell"><label class="lbl" for="ip">Address</label><input id="ip" class="field" inputmode="decimal" placeholder="192.168.1.50"></div>
             <div class="cell"><label class="lbl" for="mask">Netmask</label><input id="mask" class="field" inputmode="decimal" placeholder="255.255.255.0"></div>
@@ -442,7 +448,7 @@ pre{margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:var(--cod
           </div>
         </div>
         <p class="foot">Pick a fixed address outside the router’s DHCP range. If the camera cannot reach the router with it for 3 minutes, it goes back to automatic.</p>
-        <button class="btn" id="save_net">Save</button><p class="msg" id="msg_net" role="status"></p>
+        <button type="button" class="btn" id="save_net">Save</button><p class="msg" id="msg_net" role="status"></p>
       </section>
 
       <section id="p_time" aria-label="Time">
@@ -451,39 +457,39 @@ pre{margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:var(--cod
           <div class="cell"><p class="lbl grow">Camera time</p><p id="cam_time" style="color:var(--sub);text-align:right">–</p></div>
           <div class="cell"><p class="lbl grow">Source</p><p id="time_src" style="color:var(--sub);text-align:right">–</p></div>
           <div class="cell"><label class="lbl" for="ntp">Time server</label><input id="ntp" class="field" placeholder="The router" autocapitalize="off" spellcheck="false"></div>
-          <button class="rowbtn" id="sync_now">Set from this device</button>
+          <button type="button" class="rowbtn" id="sync_now">Set from this device</button>
         </div>
         <p class="foot">Leave the server empty to use the router. A server outside your network is allowed through for time only.</p>
-        <button class="btn" id="save_ntp">Save</button><p class="msg" id="msg_time" role="status"></p>
+        <button type="button" class="btn" id="save_ntp">Save</button><p class="msg" id="msg_time" role="status"></p>
       </section>
 
       <section id="p_password" aria-label="Password">
         <h2 class="hdr">Password</h2>
         <div class="group">
-          <div class="cell"><div class="grow"><span class="state" id="auth_pill"><svg class="ic"><use href="#i-lock"/></svg><span id="auth_state">–</span></span><p class="subt" id="auth_note" style="margin-top:6px"></p></div></div>
+          <div class="cell"><div class="grow"><span class="state" id="auth_pill"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg><span id="auth_state">–</span></span><p class="subt" id="auth_note" style="margin-top:6px"></p></div></div>
           <div class="cell"><label class="lbl" for="a_user">User</label><input id="a_user" class="field" maxlength="32" autocomplete="username" autocapitalize="off"></div>
           <div class="cell"><label class="lbl" for="a_pass">New password</label><input id="a_pass" class="field" type="password" maxlength="64" autocomplete="new-password" placeholder="8 or more characters"></div>
         </div>
         <p class="foot">Protects this page, the API, ONVIF and the live video, sound and talk on this page; your NVR then needs it too. The camera’s video app cannot protect the RTSP streams themselves (port 554): anyone on this network can still watch, listen and play sound there.</p>
-        <button class="btn" id="save_auth">Set Password</button>
-        <button class="btn plain" id="clear_auth" hidden>Remove Password</button>
+        <button type="button" class="btn" id="save_auth">Set Password</button>
+        <button type="button" class="btn plain" id="clear_auth" hidden>Remove Password</button>
         <p class="msg" id="msg_auth" role="status"></p>
       </section>
 
       <section id="p_ssh" aria-label="Remote access (SSH)">
         <h2 class="hdr">Remote access (SSH)</h2>
         <div class="group icons">
-          <div class="cell"><span class="tile" style="background:var(--tiledark)"><svg class="ic"><use href="#i-term"/></svg></span><div class="grow"><p class="title">SSH</p><p class="subt" id="ssh_state">–</p></div><button class="sw" id="ssh_sw" role="switch" aria-checked="false" aria-label="SSH"></button></div>
-          <div class="cell" id="ssh_confirm" hidden><span class="tile" style="background:var(--warn);color:var(--onwarn)"><svg class="ic"><use href="#i-dot"/></svg></span><div class="grow" role="status"><p class="title">Press the button on the camera</p><p class="subt">One short press turns SSH on. Holding it for 10 seconds resets the camera. <b id="ssh_cd" style="font-variant-numeric:tabular-nums">2:00</b></p></div><button class="link" id="ssh_cancel">Cancel</button></div>
+          <div class="cell"><span class="tile" style="background:var(--tiledark)"><svg class="ic" aria-hidden="true"><use href="#i-term"/></svg></span><div class="grow"><p class="title">SSH</p><p class="subt" id="ssh_state">–</p></div><button type="button" class="sw" id="ssh_sw" role="switch" aria-checked="false" aria-label="SSH"></button></div>
+          <div class="cell" id="ssh_confirm" hidden><span class="tile" style="background:var(--warn);color:var(--onwarn)"><svg class="ic" aria-hidden="true"><use href="#i-dot"/></svg></span><div class="grow" role="status"><p class="title">Press the button on the camera</p><p class="subt">One short press turns SSH on. Holding it for 10 seconds resets the camera. <b id="ssh_cd" style="font-variant-numeric:tabular-nums">2:00</b></p></div><button type="button" class="link" id="ssh_cancel">Cancel</button></div>
           <div class="cell" id="ssh_nopass" hidden><span class="tile" style="background:transparent"></span><p class="subt" style="color:var(--warn)">Set a camera password first (Password, above). SSH gives a root shell, so it only works with the web login.</p></div>
           <div class="cell" id="ssh_kerr" hidden><span class="tile" style="background:transparent"></span><p class="subt" style="color:var(--red)" id="ssh_kerr_t"></p></div>
           <div id="ssh_keys"></div>
-          <button class="rowbtn" id="ssh_add"><span class="tile" style="background:transparent"></span>Add a public key…</button>
-          <div class="cell" id="ssh_host_row" hidden><span class="tile" style="background:#636366"><svg class="ic"><use href="#i-key"/></svg></span><div class="grow"><p class="title">Camera key</p><p class="mono" id="ssh_host"></p></div><button class="iconbtn" id="ssh_host_copy" aria-label="Copy camera key"><svg class="ic"><use href="#i-copy"/></svg></button></div>
+          <button type="button" class="rowbtn" id="ssh_add"><span class="tile" style="background:transparent"></span>Add a public key…</button>
+          <div class="cell" id="ssh_host_row" hidden><span class="tile" style="background:#636366"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></span><div class="grow"><p class="title">Camera key</p><p class="mono" id="ssh_host"></p></div><button type="button" class="iconbtn" id="ssh_host_copy" aria-label="Copy camera key"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
         </div>
         <div id="ssh_form" hidden style="margin-top:12px">
           <div class="group"><div class="cell" style="align-items:flex-start"><label class="lbl" for="ssh_key" style="padding-top:2px">Key</label><textarea id="ssh_key" class="field" rows="3" spellcheck="false" autocapitalize="off" placeholder="ssh-ed25519 AAAA… you@computer"></textarea></div></div>
-          <button class="btn" id="ssh_add_save">Add Key</button>
+          <button type="button" class="btn" id="ssh_add_save">Add Key</button>
         </div>
         <p class="foot">Log in as root with a key: paste the public key from your computer (the .pub file, up to 8 keys). SSH never accepts passwords. Turning SSH on needs one short press of the camera's button, so nobody can turn it on from the network alone. Check the camera key the first time you connect. Copy files with <b>scp -O</b>. Removing the camera password turns SSH off; a factory reset removes all keys.</p>
         <p class="msg" id="msg_ssh" role="status"></p>
@@ -500,31 +506,31 @@ pre{margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:var(--cod
         <div class="cell"><p class="lbl grow">Free memory</p><p id="mem" style="color:var(--sub)">–</p></div>
       </div></section>
       <section><div class="group">
-        <button class="rowbtn" id="reboot"><svg class="ic"><use href="#i-restart"/></svg>Restart Camera</button>
-        <button class="rowbtn" id="export"><svg class="ic"><use href="#i-download"/></svg>Download Settings Backup</button>
-        <button class="rowbtn" id="import_btn"><svg class="ic"><use href="#i-upload"/></svg>Restore From Backup…</button>
+        <button type="button" class="rowbtn" id="reboot"><svg class="ic" aria-hidden="true"><use href="#i-restart"/></svg>Restart Camera</button>
+        <button type="button" class="rowbtn" id="export"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download Settings Backup</button>
+        <button type="button" class="rowbtn" id="import_btn"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>Restore From Backup…</button>
       </div><input type="file" id="import" accept=".txt,.conf" hidden><p class="foot">Restarting or restoring stops the video for about a minute.</p><p class="msg" id="msg_sys" role="status"></p></section>
       <section><h2 class="hdr">HTTPS &amp; self-generated SSL certificate</h2><div class="group">
-        <a class="rowbtn" id="sys_https" href="#" style="text-decoration:none"><svg class="ic"><use href="#i-lock"/></svg>Open Camera over HTTPS (:443 — enables Hold-to-Talk)</a>
-        <a class="rowbtn" id="sys_ca" href="/ca.crt" style="text-decoration:none"><svg class="ic"><use href="#i-download"/></svg>Download Camera Root CA (cctv-ca.crt)</a>
+        <a class="rowbtn" id="sys_https" href="#" style="text-decoration:none"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>Open Camera over HTTPS (:443 — enables Hold-to-Talk)</a>
+        <a class="rowbtn" id="sys_ca" href="/ca.crt" style="text-decoration:none"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download Camera Root CA (cctv-ca.crt)</a>
       </div><p class="foot">The camera auto-generates a per-device ECDSA P-256 Root CA and SAN leaf certificate (IP + .local). Install <b>cctv-ca.crt</b> once on your phone or computer for a trusted green padlock without browser warnings.</p></section>
       <section><h2 class="hdr">Swagger / OpenAPI Docs (for AI &amp; automation)</h2><div class="group">
-        <a class="rowbtn" id="sys_docs" href="/docs" style="text-decoration:none"><svg class="ic"><use href="#i-spark"/></svg>Open Interactive Swagger UI (/docs)</a>
-        <a class="rowbtn" id="sys_openapi" href="/openapi.json" style="text-decoration:none"><svg class="ic"><use href="#i-download"/></svg>Download OpenAPI 3.0.3 Schema (/openapi.json)</a>
+        <a class="rowbtn" id="sys_docs" href="/docs" style="text-decoration:none"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg>Open Interactive Swagger UI (/docs)</a>
+        <a class="rowbtn" id="sys_openapi" href="/openapi.json" style="text-decoration:none"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download OpenAPI 3.0.3 Schema (/openapi.json)</a>
       </div><p class="foot">Point any AI agent, MCP bridge, or Swagger client at <b>/openapi.json</b> to discover PTZ, live video/audio/talk, watermark, VF ISP, Raw Open-ISP, NVR adoption, and OTA controls automatically.</p></section>
       <section><h2 class="hdr">A/B read-only SquashFS &amp; Wi-Fi OTA</h2><div class="group">
         <div class="cell"><p class="lbl grow">Running slot</p><p id="ota_slot" style="color:var(--sub)">–</p></div>
         <div class="cell"><p class="lbl grow">Committed slot</p><p id="ota_active" style="color:var(--sub)">–</p></div>
         <div class="cell"><p class="lbl grow">Trial / rollback</p><p id="ota_try" style="color:var(--sub)">–</p></div>
         <div class="cell"><label class="lbl" for="ota_file">Slot image (.sq)</label><input type="file" id="ota_file" accept=".sq,.squashfs,.bin" style="max-width:62%;font-size:13px"></div>
-        <div class="cell"><label class="lbl" for="ota_sha">SHA-256 (optional)</label><input id="ota_sha" class="field" maxlength="64" placeholder="64 hex chars" autocapitalize="off" spellcheck="false"></div>
+        <div class="cell"><label class="lbl" for="ota_sha">SHA-256</label><input id="ota_sha" class="field" maxlength="64" placeholder="64 hex chars (required for legacy mtd3)" autocapitalize="off" spellcheck="false"></div>
         <div class="cell" style="justify-content:flex-end;gap:8px;flex-wrap:wrap">
           <button class="btn sm sec" id="ota_commit" type="button" hidden>Confirm Slot</button>
           <button class="btn sm sec" id="ota_switch" type="button">Switch A↔B</button>
           <button class="btn sm" id="ota_upload" type="button">Flash Inactive Slot</button>
         </div>
-      </div><p class="foot">Writes only to the inactive 3,392 KiB read-only SquashFS slot, verifies full SHA-256 read-back from SPI NOR, and auto-rolls back if the new slot fails to boot healthy. Requires a camera password.</p><p class="msg" id="msg_ota" role="status"></p></section>
-      <section><h2 class="hdr">Factory reset</h2><div class="card"><span class="badge"><svg class="ic"><use href="#i-dot"/></svg></span><div style="display:flex;flex-direction:column;gap:6px;font-size:14.5px"><p style="font-weight:600">Only at the camera</p><p>Hold the reset button for 10 seconds, until the light flashes red, then let go. Every setting is erased.</p><p>The camera then opens the hotspot <b id="setup_ssid">CCTV-Setup</b>. Join it with a phone and the setup page opens.</p></div></div></section>
+      </div><p class="foot">In A/B Dual-Slot mode, writes only to the inactive 3,392 KiB read-only SquashFS slot with automatic rollback. In Legacy mtd3 mode, stages up to 2,048 KiB in RAM, verifies SquashFS + mandatory SHA-256 before erasing, verifies SPI NOR read-back, and reboots automatically. Requires a camera password.</p><p class="msg" id="msg_ota" role="status"></p></section>
+      <section><h2 class="hdr">Factory reset</h2><div class="card"><span class="badge"><svg class="ic" aria-hidden="true"><use href="#i-dot"/></svg></span><div style="display:flex;flex-direction:column;gap:6px;font-size:14.5px"><p style="font-weight:600">Only at the camera</p><p>Hold the reset button for 10 seconds, until the light flashes red, then let go. Every setting is erased.</p><p>The camera then opens the hotspot <b id="setup_ssid">CCTV-Setup</b>. Join it with a phone and the setup page opens.</p></div></div></section>
     </section>
 
     <!-- ======================================================== DEBUG -->
@@ -533,36 +539,53 @@ pre{margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:var(--cod
       <section><h2 class="hdr">Health</h2><div class="group" id="dbg_health"></div></section>
       <section><h2 class="hdr">Privacy</h2><div class="group" id="dbg_privacy"></div></section>
       <section><h2 class="hdr">Logs</h2><div class="group">
-        <details class="log" open><summary>Recent detections<svg class="ic"><use href="#i-next"/></svg></summary><pre id="hist"></pre></details>
-        <details class="log"><summary>Settings file<svg class="ic"><use href="#i-next"/></svg></summary><pre id="conf"></pre></details>
-        <details class="log"><summary>Camera service log<svg class="ic"><use href="#i-next"/></svg></summary><pre id="olog"></pre></details>
-        <details class="log"><summary>Video app log<svg class="ic"><use href="#i-next"/></svg></summary><pre id="alog"></pre></details>
-        <details class="log"><summary>SSH log<svg class="ic"><use href="#i-next"/></svg></summary><pre id="slog"></pre></details>
+        <details class="log" open><summary>Recent detections<svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></summary><pre id="hist"></pre></details>
+        <details class="log"><summary>Settings file<svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></summary><pre id="conf"></pre></details>
+        <details class="log"><summary>Camera service log<svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></summary><pre id="olog"></pre></details>
+        <details class="log"><summary>Video app log<svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></summary><pre id="alog"></pre></details>
+        <details class="log"><summary>SSH log<svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></summary><pre id="slog"></pre></details>
       </div></section>
     </section>
   </main>
 
   <nav class="tabbar" aria-label="Sections">
-    <a class="tab" href="#live" data-route="live"><svg class="ic"><use href="#i-video"/></svg>Live</a>
-    <a class="tab" href="#vf" data-route="vf"><svg class="ic"><use href="#i-spark"/></svg>VF</a>
-    <a class="tab" href="#settings" data-route="settings"><svg class="ic"><use href="#i-sliders"/></svg>Settings</a>
-    <a class="tab" href="#system" data-route="system"><svg class="ic"><use href="#i-chip"/></svg>System</a>
-    <a class="tab" href="#debug" data-route="debug"><svg class="ic"><use href="#i-term"/></svg>Debug</a>
+    <a class="tab" href="#live" data-route="live"><svg class="ic" aria-hidden="true"><use href="#i-video"/></svg>Live</a>
+    <a class="tab" href="#vf" data-route="vf"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg>VF</a>
+    <a class="tab" href="#settings" data-route="settings"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</a>
+    <a class="tab" href="#system" data-route="system"><svg class="ic" aria-hidden="true"><use href="#i-chip"/></svg>System</a>
+    <a class="tab" href="#debug" data-route="debug"><svg class="ic" aria-hidden="true"><use href="#i-term"/></svg>Debug</a>
   </nav>
 </div>
 
 <div class="scrim" id="sheet" hidden>
-  <div class="sheet" role="alertdialog" aria-labelledby="sheet_text"><p id="sheet_text"></p><button id="sheet_ok" class="red">OK</button></div>
-  <div class="sheet"><button id="sheet_cancel" style="font-weight:600">Cancel</button></div>
+  <div class="sheetwrap" role="alertdialog" aria-modal="true" aria-labelledby="sheet_text">
+    <div class="sheet"><p id="sheet_text"></p><button id="sheet_ok" type="button" class="red">OK</button></div>
+    <div class="sheet"><button id="sheet_cancel" type="button" style="font-weight:600">Cancel</button></div>
+  </div>
 </div>
-<div class="toast" id="toast" role="status" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script>
 const $ = i => document.getElementById(i);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dur = s => Math.floor(s / 86400) + 'd ' + Math.floor(s % 86400 / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm';
 const okv = (v, t, f) => v ? '<span class=ok>' + t + '</span>' : '<span class=bad>' + f + '</span>';
-async function get(u) { try { const r = await fetch(u, { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
+let authBackoffUntil = 0, authFails = 0, refBusy = 0, dbgBusy = 0, refGen = 0, dbgGen = 0, lastEv = '';
+async function get(u) {
+  try {
+    const opts = { cache: 'no-store' };
+    if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) opts.signal = AbortSignal.timeout(5000);
+    const r = await fetch(u, opts);
+    if (r.status === 401 || r.status === 429) {
+      authFails++;
+      authBackoffUntil = Date.now() + Math.min(60000, 3000 * Math.pow(2, Math.min(authFails - 1, 4)));
+      setOnline(false, r.status === 429 ? 'Rate limited — waiting…' : 'Sign-in required');
+      return null;
+    }
+    if (r.ok) { authFails = 0; authBackoffUntil = 0; return await r.json(); }
+    return null;
+  } catch (e) { return null; }
+}
 async function post(u, data) {
   try {
     const r = await fetch(u, { method: 'POST', headers: { 'X-CCTV-Request': '1', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(data || {}) });
@@ -573,25 +596,42 @@ async function post(u, data) {
 }
 function say(id, j, okText) { const m = $(id); m.className = 'msg ' + (j && j.ok ? 'ok' : 'err'); m.textContent = j && j.ok ? (j.msg || okText || 'Saved') : ((j && j.error) || 'failed'); }
 let toastT = 0;
-function toast(t) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { e.hidden = true; }, 1700); }
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => { e.classList.remove('on'); }, 1700); }
 function ask(text, okLabel, red) {
   return new Promise(done => {
+    const prev = document.activeElement, app = document.querySelector('.app');
     $('sheet_text').textContent = text; $('sheet_ok').textContent = okLabel || 'OK'; $('sheet_ok').className = red === false ? '' : 'red';
+    if (app) app.inert = true;
     $('sheet').hidden = false; $('sheet_cancel').focus();
-    const end = v => { $('sheet').hidden = true; $('sheet_ok').onclick = $('sheet_cancel').onclick = $('sheet').onclick = null; document.removeEventListener('keydown', key); done(v); };
-    const key = e => { if (e.key === 'Escape') end(false); };
+    const end = v => {
+      $('sheet').hidden = true; if (app) app.inert = false;
+      $('sheet_ok').onclick = $('sheet_cancel').onclick = $('sheet').onclick = null;
+      document.removeEventListener('keydown', key);
+      if (prev && prev.focus) prev.focus();
+      done(v);
+    };
+    const key = e => {
+      if (e.key === 'Escape') { e.preventDefault(); end(false); }
+      else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === $('sheet_ok') ? $('sheet_cancel') : $('sheet_ok')).focus(); }
+    };
     document.addEventListener('keydown', key);
     $('sheet_ok').onclick = () => end(true); $('sheet_cancel').onclick = () => end(false);
     $('sheet').onclick = e => { if (e.target === $('sheet')) end(false); };
   });
 }
 function copyText(t) {
-  const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0';
-  document.body.appendChild(a); a.select();
-  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
-  a.remove();
-  if (!ok && navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Copied'), () => toast('Copy failed'));
-  else toast(ok ? 'Copied' : 'Copy failed');
+  const fallback = () => {
+    const prev = document.activeElement;
+    const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0';
+    document.body.appendChild(a); a.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    a.remove();
+    if (prev && prev.focus) prev.focus();
+    toast(ok ? 'Copied' : 'Copy failed');
+  };
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(t).then(() => toast('Copied'), fallback);
+  } else fallback();
 }
 function setSwitch(id, on) { const b = $(id); b.classList.toggle('on', !!on); b.setAttribute('aria-checked', on ? 'true' : 'false'); b.dataset.v = on ? 1 : 0; }
 function bars(dbm) {
@@ -705,10 +745,10 @@ const QR = (() => {
     }
     return best;
   }
-  function qrSvg(text, q = 4) {
+  function qrSvg(text, q = 4, label = 'Wi-Fi QR code') {
     const g = encodeMatrix(text), sz = g.length, full = sz + q * 2; let d = '';
     for (let r = 0; r < sz; r++) for (let c = 0; c < sz; c++) if (g[r][c]) d += `M${c + q},${r + q}h1v1h-1z`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${full} ${full}" shape-rendering="crispEdges" role="img" aria-label="Wi-Fi QR code"><rect width="${full}" height="${full}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${full} ${full}" shape-rendering="crispEdges" role="img" aria-label="${esc(label || 'QR code')}"><rect width="${full}" height="${full}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
   }
   const qrEsc = s => String(s || '').replace(/([\\;,:"])/g, '\\$1');
   const wifiQrStr = (ssid, pass, type) => {
@@ -765,9 +805,10 @@ async function mediaWs(path, kind) {
 }
 
 // Live video. vGen: every start / stop / reconnect makes what an earlier one still awaits void.
+let authReloading = false;
 let sMode = 'sd', vWs = null, vGen = 0, vTimer = 0, vTries = 0, vBusy = false;
 let ms = null, sb = null, msQ = [], msU = '', vLast = 0, vCt = -1, vCtAt = 0, vStuck = false, vSize = '';
-const wantVid = () => !document.hidden && curView === 'live';
+const wantVid = () => !document.hidden && !authReloading && curView === 'live';
 function vNote(msg) { $('sbadge').classList.add('off'); $('smeta').textContent = msg; $('vov').hidden = false; $('vov_t').textContent = msg; }
 function vLive() { if ($('sbadge').classList.contains('off')) { $('sbadge').classList.remove('off'); $('smeta').textContent = 'LIVE · ' + vSize; } $('vov').hidden = true; }
 function resetMs() {                           // the player: queue, SourceBuffer, MediaSource
@@ -830,7 +871,7 @@ async function startVid() {
   ws.onmessage = ev => {
     if (ws !== vWs) return;
     if (typeof ev.data === 'string') {
-      const m = JSON.parse(ev.data);
+      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.type === 'info') onInfo(m);
       else if (m.type === 'status' && !m.live) { vNote('The camera’s video server does not answer' + (m.retry_s ? ' — next try in ' + m.retry_s + ' s' : '')); vLast = Date.now() + (m.retry_s || 0) * 1000; }
       else if (m.type === 'error') { vTries = Math.max(vTries, 4); reconVid(m.error); }
@@ -896,7 +937,7 @@ async function startAud() {
   ws.onmessage = ev => {
     if (ws !== aWs) return;
     if (typeof ev.data === 'string') {
-      const m = JSON.parse(ev.data);
+      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.type === 'level') { $('dbrx').textContent = Math.round(m.dbfs) + ' dB'; $('vurx').style.width = Math.max(0, Math.min(100, (m.dbfs + 60) * 1.66)) + '%'; }
       else if (m.type === 'error') { toast(m.error); stopAud(); }
       return;
@@ -920,7 +961,7 @@ function stopTalk() {
   tWant = tOn = tLock = false; tGen++; clearTimeout(tMax);
   $('btlock').classList.remove('danger'); $('btlock').setAttribute('aria-pressed', 'false'); $('bptt').classList.remove('talk-live');
   $('bptt_t').textContent = 'Hold to Talk'; $('vutx').style.width = '0%'; updAGain();
-  if (tNode) { try { tNode.disconnect(); } catch (e) {} tNode.onaudioprocess = null; tNode = null; }
+  if (tNode) { try { tNode.disconnect(); } catch (e) {} tNode.onaudioprocess = null; if (tNode.port) tNode.port.onmessage = null; tNode = null; }
   if (tCtx) { try { tCtx.close(); } catch (e) {} tCtx = null; }
   if (tStr) { tStr.getTracks().forEach(t => t.stop()); tStr = null; }
   if (tWs) { const w = tWs; tWs = null; w.onclose = null; try { if (w.readyState === 1) w.send('{"type":"stop"}'); w.close(); } catch (e) {} }
@@ -966,7 +1007,7 @@ async function startTalk() {
   const ws = tWs = c.ws;
   ws.onmessage = ev => {
     if (ws !== tWs || typeof ev.data !== 'string') return;
-    const m = JSON.parse(ev.data);
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
     if (m.type === 'error') { toast(m.error); stopTalk(); $('tstat').textContent = m.error; return; }
     if (m.type !== 'ready' || tOn) return;
     if (!held()) { stopTalk(); return; }
@@ -974,11 +1015,11 @@ async function startTalk() {
     $('tstat').textContent = 'Live on camera speaker';
     tMax = setTimeout(() => { toast('Talk ended after 5 minutes'); stopTalk(); }, 300000);
     const AC = window.AudioContext || window.webkitAudioContext; tCtx = new AC();
-    const src = tCtx.createMediaStreamSource(tStr), sp = tCtx.createScriptProcessor(2048, 1, 1), down = mkDown(tCtx.sampleRate);
+    const src = tCtx.createMediaStreamSource(tStr), down = mkDown(tCtx.sampleRate);
     let q = [];
-    sp.onaudioprocess = e => {
+    const sendPcm = ch0 => {
       if (!tOn || ws !== tWs || ws.readyState !== 1) return;
-      for (const s of down(e.inputBuffer.getChannelData(0))) q.push(s);
+      for (const s of down(ch0)) q.push(s);
       while (q.length >= 160) {
         const fr = q.splice(0, 160), out = new Uint8Array(160); let acc = 0;
         for (let i = 0; i < 160; i++) { acc += fr[i] * fr[i]; out[i] = encUlaw(fr[i]); }
@@ -987,11 +1028,30 @@ async function startTalk() {
         $('vutx').style.width = Math.max(0, Math.min(100, (db + 55) * 1.8)) + '%';
       }
     };
-    src.connect(sp); sp.connect(tCtx.destination); tNode = sp;
+    const useSp = () => {
+      if (!held() || !tCtx || ws !== tWs) return;
+      const sp = tCtx.createScriptProcessor(2048, 1, 1);
+      sp.onaudioprocess = e => sendPcm(e.inputBuffer.getChannelData(0));
+      src.connect(sp); sp.connect(tCtx.destination); tNode = sp;
+    };
+    if (tCtx.audioWorklet && typeof AudioWorkletNode !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
+      const code = "class P extends AudioWorkletProcessor{process(i){if(i[0]&&i[0][0]){const c=new Float32Array(i[0][0]);this.port.postMessage(c,[c.buffer]);}return true;}}registerProcessor('p',P);";
+      const u = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+      const ctxRef = tCtx;
+      ctxRef.audioWorklet.addModule(u).then(() => {
+        URL.revokeObjectURL(u);
+        if (!held() || tCtx !== ctxRef || ws !== tWs) return;
+        const wn = new AudioWorkletNode(ctxRef, 'p');
+        wn.port.onmessage = e => sendPcm(e.data);
+        src.connect(wn); wn.connect(ctxRef.destination); tNode = wn;
+      }, () => { URL.revokeObjectURL(u); useSp(); });
+    } else useSp();
   };
   ws.onclose = () => { if (ws === tWs) { toast('Talk ended'); stopTalk(); } };
 }
 $('bptt').addEventListener('pointerdown', e => { e.preventDefault(); if (tLock) { stopTalk(); return; } $('bptt').setPointerCapture && $('bptt').setPointerCapture(e.pointerId); startTalk(); });
+$('bptt').addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); if (tLock) { stopTalk(); return; } startTalk(); } });
+$('bptt').addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') relPtt(); });
 const relPtt = () => { if (tWant && !tLock) stopTalk(); };
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) $('bptt').addEventListener(t, relPtt);
 $('btlock').onclick = () => { if (tLock || tWant) { stopTalk(); return; } tLock = true; $('btlock').classList.add('danger'); $('btlock').setAttribute('aria-pressed', 'true'); startTalk(); };
@@ -1046,7 +1106,7 @@ const iana = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 const myTz = TZ[iana] || fixedTz(-new Date().getTimezoneOffset());
 function fillTz(cur) {
   const s = $('tz'), seen = {};
-  s.innerHTML = '';
+  s.replaceChildren();
   for (const [k, v] of Object.entries(TZ)) { if (seen[v + k]) continue; seen[v + k] = 1; s.add(new Option(k, v)); }
   if (cur && ![...s.options].some(o => o.value === cur)) s.add(new Option('Current: ' + cur, cur));
   if (![...s.options].some(o => o.value === myTz)) s.add(new Option(iana, myTz));
@@ -1058,10 +1118,13 @@ $('tzmine').onclick = () => { $('tz').value = myTz; $('tzmine').hidden = true; }
 let st = {}, cfg = {}, dbg = {}, calWatch = false;
 const EV = { motion: 'Motion', person: 'Person', pet: 'Pet', vehicle: 'Vehicle', sound: 'Sound', fall: 'Fall', presence: 'Presence' };
 const pending = {};
-function setOnline(on) { $('online').classList.toggle('off', !on); $('online_t').textContent = on ? 'Online' : 'Not answering'; }
+function setOnline(on, label) { $('online').classList.toggle('off', !on); $('online_t').textContent = label || (on ? 'Online' : 'Not answering'); }
 async function refresh() {
-  if (document.hidden) return;
-  const s = await get('/api/status');
+  if (document.hidden || authReloading || Date.now() < authBackoffUntil) return;
+  const gen = ++refGen; refBusy++;
+  let s;
+  try { s = await get('/api/status'); } finally { refBusy--; }
+  if (gen !== refGen || Date.now() < authBackoffUntil) return;
   setOnline(!!s); if (!s) return;
   st = s;
   const name = s.name || 'cctv-sd';
@@ -1072,7 +1135,8 @@ async function refresh() {
   $('usnap').textContent = (location.origin || '') + '/api/snapshot.jpg';
   if (!pending.tracking) setSwitch('tracking', s.tracking == 1);
   if (!pending.highlight) setSwitch('highlight', s.highlight == 1);
-  $('ev').innerHTML = Object.entries(s.events || {}).map(([k, v]) => '<span class="chip' + (v ? ' on' : '') + '">' + esc(EV[k] || k) + '</span>').join('');
+  const evHtml = Object.entries(s.events || {}).map(([k, v]) => '<span class="chip' + (v ? ' on' : '') + '">' + esc(EV[k] || k) + '</span>').join('');
+  if (evHtml !== lastEv) { lastEv = evHtml; $('ev').innerHTML = evHtml; }
   const c = s.ptz_cal || {}, uncal = c.state !== 'running' && s.ptz_calibrated === false;
   $('pos').classList.toggle('bad', uncal);
   $('cabort').hidden = c.state !== 'running';
@@ -1109,8 +1173,8 @@ async function loadPresets() {
     const p = map[String(i)];
     h += '<div class="pslot' + (p ? ' saved' : '') + '"><div style="font-size:13px;font-weight:600">Preset ' + i + '</div>' +
       '<div class="subt" style="font-size:11.5px">' + (p ? (Number(p.pan).toFixed(2) + ', ' + Number(p.tilt).toFixed(2)) : 'Empty') + '</div>' +
-      '<div class="pacts">' + (p ? '<button class="go" data-pg="' + i + '">Go</button>' : '') + '<button data-ps="' + i + '">Save</button>' +
-      (p ? '<button class="del" data-pd="' + i + '">×</button>' : '') + '</div></div>';
+      '<div class="pacts">' + (p ? '<button type="button" class="go" data-pg="' + i + '" aria-label="Go to Preset ' + i + '">Go</button>' : '') + '<button type="button" data-ps="' + i + '" aria-label="Save Preset ' + i + '">Save</button>' +
+      (p ? '<button type="button" class="del" data-pd="' + i + '" aria-label="Delete Preset ' + i + '">×</button>' : '') + '</div></div>';
   }
   $('pgrid').innerHTML = h;
   $('pgrid').querySelectorAll('[data-pg]').forEach(b => b.onclick = async () => { const j = await post('/api/ptz/presets', { action: 'goto', token: b.dataset.pg, speed: $('pspd').value }); toast(j.ok ? 'Preset ' + b.dataset.pg : (j.error || 'failed')); });
@@ -1152,7 +1216,7 @@ async function loadVf() {
   const isVf = s && s.mode === 'vf';
   $('vf_t').textContent = isVf ? 'Vendor-free stack (vf) ACTIVE' : 'Vendor app mode (controls apply in vf boots)';
   const vals = (c && c.values) || {}, defs = (c && c.defaults) || {};
-  if (!c || !c.defaults) { $('vf_body').innerHTML = ''; say('msg_vf', { error: 'The settings could not be read' }); return; }
+  if (!c || !c.defaults) { $('vf_body').replaceChildren(); say('msg_vf', { error: 'The settings could not be read' }); return; }
   let h = '<div class="group">';
   const shown = {};
   for (const [k, label, t, arg] of VF_FIELDS) {
@@ -1160,15 +1224,15 @@ async function loadVf() {
     const v = String(vals[k] !== undefined ? vals[k] : defs[k]);
     shown[k] = v;
     let ctrl = t === 'enum'
-      ? '<select class="field vfi" data-k="' + k + '">' + arg.map(x => '<option value="' + x + '"' + (v === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>'
+      ? '<select class="field vfi" data-k="' + k + '" aria-label="' + esc(label) + '">' + arg.map(x => '<option value="' + x + '"' + (v === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>'
       : t === 'bool'
-      ? '<button class="sw vfs' + (v === '1' ? ' on' : '') + '" role="switch" aria-checked="' + (v === '1') + '" aria-label="' + esc(label) + '" data-k="' + k + '" data-v="' + (v === '1' ? 1 : 0) + '"></button>'
+      ? '<button class="sw vfs' + (v === '1' ? ' on' : '') + '" type="button" role="switch" aria-checked="' + (v === '1') + '" aria-label="' + esc(label) + '" data-k="' + k + '" data-v="' + (v === '1' ? 1 : 0) + '"></button>'
       : t === 'str'
-      ? '<input type="text" class="field vfi" data-k="' + k + '" maxlength="' + arg + '" placeholder="Empty = none" value="' + esc(v) + '">'
-      : '<input type="number" class="field vfi" data-k="' + k + '" min="' + arg[0] + '" max="' + arg[1] + '" value="' + esc(v) + '">';
+      ? '<input type="text" class="field vfi" data-k="' + k + '" aria-label="' + esc(label) + '" maxlength="' + arg + '" placeholder="Empty = none" value="' + esc(v) + '">'
+      : '<input type="number" class="field vfi" data-k="' + k + '" aria-label="' + esc(label) + '" min="' + arg[0] + '" max="' + arg[1] + '" value="' + esc(v) + '">';
     h += '<div class="cell"><div class="grow"><p class="title">' + esc(label) + '</p><p class="mono">' + k + (vals[k] === undefined ? ' · default' : '') + '</p></div>' + ctrl + '</div>';
   }
-  h += '</div><button class="btn" id="vf_save">Save VF Settings</button>';
+  h += '</div><button type="button" class="btn" id="vf_save">Save VF Settings</button>';
   $('vf_body').innerHTML = h;
   $('vf_body').querySelectorAll('.vfs').forEach(b => b.onclick = () => { const on = b.dataset.v != 1; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); b.dataset.v = on ? 1 : 0; });
   $('vf_save').onclick = async () => {
@@ -1189,7 +1253,8 @@ function applyRawIsp(r) {
   const dbgIp = (dbg && dbg.ip && dbg.ip !== '127.0.0.1' && dbg.ip !== '0.0.0.0') ? dbg.ip : '';
   const host = locH || dbgIp || '192.168.1.114';
   const port = (r && r.port) || 9000;
-  $('rawisp_st').textContent = !avail ? 'Not installed on this firmware'
+  $('rawisp_st').textContent = (!r && cfg && cfg.auth_enabled === false) ? 'Set a camera password first (Settings → Password)'
+    : !avail ? 'Not installed on this firmware'
     : on ? ('ACTIVE on ' + host + ':' + port + ' (normal H.264 paused)')
     : 'Off — normal H.264 / RTSP streaming active';
   $('rawisp_row').hidden = !on;
@@ -1261,7 +1326,7 @@ $('save_auth').onclick = async () => {
   const p = $('a_pass').value; if (p.length < 8) { say('msg_auth', { error: 'Use at least 8 characters' }); return; }
   const j = await post('/api/config', { admin_user: $('a_user').value.trim() || 'admin', admin_pass: p });
   say('msg_auth', j, 'Password set. The browser asks for it now.'); $('a_pass').value = '';
-  if (j.ok) setTimeout(() => location.reload(), 1200);
+  if (j.ok) { authReloading = true; stopTalk(); stopAud(true); stopVid(); setTimeout(() => location.reload(), 600); }
 };
 $('clear_auth').onclick = async () => {
   if (!await ask('Remove the password? Anyone on this network could then control the camera. Talking and SSH are turned off.', 'Remove Password')) return;
@@ -1283,8 +1348,8 @@ $('scan').onclick = async () => {
       (a.security ? '<svg class="ic" style="width:14px;height:14px;stroke-width:2.4;color:var(--sub)" role="img" aria-label="Password protected"><use href="#i-lock"/></svg>' : '') +
       bars(a.signal) + '</button>').join('') || '<div class="cell"><p class="subt">No networks found. Type the name below.</p></div>';
   $('aps').querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
-    $('aps').querySelectorAll('.chk').forEach(x => { x.innerHTML = ''; });
-    b.querySelector('.chk').innerHTML = '<svg class="ic" style="width:18px;height:18px;stroke-width:2.6"><use href="#i-check"/></svg>';
+    $('aps').querySelectorAll('.chk').forEach(x => { x.replaceChildren(); });
+    b.querySelector('.chk').innerHTML = '<svg class="ic" aria-hidden="true" style="width:18px;height:18px;stroke-width:2.6"><use href="#i-check"/></svg>';
     $('w_ssid').value = aps[b.dataset.i].ssid; $('w_pass').focus();
   });
 };
@@ -1316,7 +1381,7 @@ $('q_show').onclick = () => {
   $('q_pass').type = show ? 'text' : 'password'; $('q_show').setAttribute('aria-pressed', show ? 'true' : 'false');
 };
 $('q_clear').onclick = () => {
-  $('q_pass').value = ''; $('q_svg').innerHTML = ''; $('q_sub').textContent = ''; $('q_out').hidden = true; $('q_msg').textContent = '';
+  $('q_pass').value = ''; $('q_svg').replaceChildren(); $('q_sub').textContent = ''; $('q_out').hidden = true; $('q_msg').textContent = '';
 };
 $('q_make').onclick = () => {
   const ssid = $('q_ssid').value, pass = $('q_pass').value;
@@ -1433,15 +1498,26 @@ function updHttpsLinks() {
   const u = 'https://' + h + '/';
   $('mwarn_https').href = u; $('sys_https').href = u;
 }
+let otaSt = null;
 async function loadOta() {
   const o = await get('/api/ota/status');
+  otaSt = o;
   if (!o) { $('ota_slot').textContent = 'Unavailable'; $('ota_upload').disabled = true; $('ota_switch').disabled = true; return; }
-  const ab = !!o.ab_mode;
-  $('ota_slot').textContent = ab ? ('Slot ' + String(o.running_slot).toUpperCase() + ' (RO SquashFS, ' + Math.round((o.slot_bytes || 3473408) / 1024) + ' KiB)') : 'Legacy RAM initrd (single slot)';
-  $('ota_active').textContent = ab ? ('Slot ' + String(o.active_slot || 'a').toUpperCase()) : '—';
-  $('ota_try').textContent = o.try_slot ? ('Trial Slot ' + String(o.try_slot).toUpperCase() + ' (' + o.try_left + ' boots left)') : 'Committed (stable)';
+  const mode = o.ota_mode || (o.ab_mode ? 'ab_slots' : 'readonly');
+  const ab = mode === 'ab_slots', leg = mode === 'legacy_mtd3';
+  const maxB = o.max_ota_bytes || (ab ? 3473408 : leg ? 2097152 : 0);
+  $('ota_slot').textContent = ab
+    ? ('A/B Dual-Slot · Slot ' + String(o.running_slot).toUpperCase() + ' (' + Math.round(maxB / 1024) + ' KiB)')
+    : leg ? ('Legacy mtd3 · RAM-staged (' + Math.round(maxB / 1024) + ' KiB)')
+    : 'Read-only (OTA unavailable)';
+  $('ota_active').textContent = ab ? ('Slot ' + String(o.active_slot || 'a').toUpperCase()) : (o.fw_version || '—');
+  $('ota_try').textContent = ab
+    ? (o.try_slot ? ('Trial Slot ' + String(o.try_slot).toUpperCase() + ' (' + o.try_left + ' boots left)') : 'Committed (stable)')
+    : (leg ? 'Single-slot (SHA-256 required, auto-reboots)' : '—');
   $('ota_commit').hidden = !(ab && o.try_slot && o.try_slot === o.running_slot);
-  $('ota_upload').disabled = !ab; $('ota_switch').disabled = !ab;
+  $('ota_switch').disabled = !ab;
+  $('ota_upload').disabled = !(ab || leg);
+  $('ota_upload').textContent = leg ? 'Flash Legacy mtd3' : 'Flash Inactive Slot';
 }
 $('ota_commit').onclick = async () => {
   const j = await post('/api/ota/commit', {});
@@ -1457,18 +1533,29 @@ $('ota_switch').onclick = async () => {
 $('ota_upload').onclick = async () => {
   const f = $('ota_file').files[0];
   if (!f) { say('msg_ota', { error: 'Choose a .sq SquashFS slot image first' }); return; }
-  if (f.size < 96 || f.size > 3473408) { say('msg_ota', { error: 'Image must fit in 3,392 KiB (3,473,408 B)' }); return; }
+  const mode = (otaSt && otaSt.ota_mode) || (otaSt && otaSt.ab_mode ? 'ab_slots' : 'readonly');
+  const leg = mode === 'legacy_mtd3';
+  const maxB = (otaSt && otaSt.max_ota_bytes) || (leg ? 2097152 : 3473408);
+  if (f.size < 96 || f.size > maxB) { say('msg_ota', { error: 'Image must fit in ' + Math.round(maxB / 1024) + ' KiB (' + maxB + ' B)' }); return; }
   const sha = $('ota_sha').value.trim().toLowerCase();
+  if (leg && !/^[0-9a-f]{64}$/.test(sha)) { say('msg_ota', { error: 'SHA-256 (64 hex chars) is required for Legacy mtd3 OTA' }); return; }
   if (sha && !/^[0-9a-f]{64}$/.test(sha)) { say('msg_ota', { error: 'SHA-256 must be 64 hex characters (or empty)' }); return; }
-  if (!await ask('Flash ' + f.name + ' (' + Math.round(f.size / 1024) + ' KiB) to the INACTIVE slot? Do not unplug power while flashing.', 'Flash OTA', false)) return;
+  const prompt = leg
+    ? 'Flash ' + f.name + ' (' + Math.round(f.size / 1024) + ' KiB) to Legacy mtd3 via RAM staging? Camera verifies SHA-256 before erasing and reboots automatically. Do not unplug power.'
+    : 'Flash ' + f.name + ' (' + Math.round(f.size / 1024) + ' KiB) to the INACTIVE slot? Do not unplug power while flashing.';
+  if (!await ask(prompt, 'Flash OTA', leg)) return;
   $('ota_upload').disabled = true;
-  say('msg_ota', { ok: true }, 'Flashing & verifying inactive slot…');
+  say('msg_ota', { ok: true }, leg ? 'Staging, verifying & flashing mtd3…' : 'Flashing & verifying inactive slot…');
   try {
-    const hdrs = { 'X-CCTV-Request': '1', 'Content-Type': 'application/octet-stream' };
+    const hdrs = { 'X-CCTV-Request': '1', 'Content-Type': 'application/octet-stream', 'X-OTA-Target': 'swann-se3kpt' };
     if (sha) hdrs['X-OTA-SHA256'] = sha;
+    if (leg) hdrs['X-OTA-Legacy'] = '1';
     const r = await fetch('/api/ota/upload', { method: 'POST', headers: hdrs, body: f });
     const j = await r.json().catch(() => ({ error: 'HTTP ' + r.status }));
-    say('msg_ota', j, 'Flashed Slot ' + String(j.written_slot || '').toUpperCase() + ' (' + j.bytes + ' B, SHA-256 verified). Restart Camera to trial it.');
+    const okMsg = j.mode === 'legacy_mtd3'
+      ? 'Verified & flashing mtd3 (' + j.bytes + ' B, SHA-256 verified). Camera is rebooting…'
+      : 'Flashed Slot ' + String(j.written_slot || '').toUpperCase() + ' (' + j.bytes + ' B, SHA-256 verified). Restart Camera to trial it.';
+    say('msg_ota', j, okMsg);
     if (j.ok) { $('ota_file').value = ''; loadOta(); }
   } catch (e) { say('msg_ota', { error: 'Upload failed' }); }
   $('ota_upload').disabled = false;
@@ -1493,8 +1580,11 @@ function wifiSig(d) {
 }
 function rows(id, list) { $(id).innerHTML = list.map(x => '<div class="cell"><p class="k">' + x[0] + '</p><p class="v">' + x[1] + '</p></div>').join(''); }
 async function debug() {
-  if (document.hidden) return;
-  const d = await get('/api/debug'); if (!d) return; dbg = d;
+  if (document.hidden || authReloading || Date.now() < authBackoffUntil) return;
+  const gen = ++dbgGen; dbgBusy++;
+  let d;
+  try { d = await get('/api/debug'); } finally { dbgBusy--; }
+  if (gen !== dbgGen || !d) return; dbg = d;
   if (!synced && Math.abs(Date.parse(d.time_utc) - Date.now()) > 60000) { synced = 1; post('/api/time', { epoch: Math.floor(Date.now() / 1000) }); }
   const t = new Date(Date.parse(d.time_utc));
   $('cam_time').textContent = t.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -1524,7 +1614,7 @@ async function debug() {
     ['Wi-Fi', esc(d.net_mode || '?') + (typeof d.wifi_rssi_dbm === 'number' ? ' · RSSI ' + esc(d.wifi_rssi_dbm) + ' dBm' +
       (d.wifi_linkspeed_mbps ? ', ' + esc(d.wifi_linkspeed_mbps) + ' Mbit/s' : '') : ' · RSSI n/a') +
       ' · driver: level ' + esc(d.wifi_level_dbm) + ' %, quality ' + esc(d.wifi_quality)],
-    ['Router ping', rp.sent ? esc(rp.gateway) + ': ' + (rp.last_ms !== null ? rp.last_ms + ' ms' : '<span class=bad>no reply</span>') + ', ' + rp.lost + ' of last ' + rp.sent + ' lost' + (rp.fails_in_row >= 3 ? ' <span class=bad>(' + rp.fails_in_row + ' in a row)</span>' : '') : 'n/a'],
+    ['Router ping', rp.sent ? esc(rp.gateway) + ': ' + (rp.last_ms !== null ? esc(rp.last_ms) + ' ms' : '<span class=bad>no reply</span>') + ', ' + esc(rp.lost) + ' of last ' + esc(rp.sent) + ' lost' + (Number(rp.fails_in_row) >= 3 ? ' <span class=bad>(' + esc(rp.fails_in_row) + ' in a row)</span>' : '') : 'n/a'],
     ['Watchdog', okv(armed, esc(d.watchdog || ''), esc(d.watchdog || 'unknown'))],
     ['Video app', pr.vendor_app ? okv(true, 'running (vendor)', '') : (pr.vf_capture || pr.vf_rtspd) ? okv(pr.vf_capture && pr.vf_rtspd, 'running (vf-capture + vf-rtspd)', (pr.vf_capture ? 'vf-capture up' : 'vf-capture stopped') + ' · ' + (pr.vf_rtspd ? 'vf-rtspd up' : 'vf-rtspd stopped')) : okv(false, '', 'NOT running')],
     ['Wi-Fi / DHCP', okv(pr.wpa_supplicant, 'Wi-Fi running', 'Wi-Fi NOT running') + ' · ' + okv(pr.udhcpc, 'DHCP running', 'DHCP NOT running')],
@@ -1548,7 +1638,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { re
 if (typeof window !== 'undefined' && window.isSecureContext === false) $('mwarn').hidden = false;
 updHttpsLinks();
 route(); refresh(); loadConfig(); loadPresets(); debug();
-setInterval(refresh, 1000); setInterval(debug, 3000); setInterval(vWatch, 1000);
+setInterval(() => { if (!refBusy) refresh(); }, 1000); setInterval(() => { if (!dbgBusy) debug(); }, 3000); setInterval(vWatch, 1000);
 </script>
 </body>
 </html>

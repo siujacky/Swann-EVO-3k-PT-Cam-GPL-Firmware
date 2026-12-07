@@ -120,7 +120,7 @@ class Guard:
                 self.hosts.add(n.lower())
         self.key = key or secrets.token_urlsafe(24)     # in the printed address, for one launch
         self.session = secrets.token_urlsafe(24)        # what the browser keeps of it (cookie)
-        self.cookie = f"cctv_gw_{port}"
+        self.cookie = f"__Host-cctv_gw_{port}" if https else f"cctv_gw_{port}"
         self._wrong: List[float] = []
 
     @staticmethod
@@ -187,6 +187,8 @@ class Guard:
         h["Referrer-Policy"] = "same-origin"  # (no-referrer would turn the Origin of the login form into "null")
         h["Cross-Origin-Resource-Policy"] = "same-origin"
         h["Cross-Origin-Opener-Policy"] = "same-origin"
+        h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+        h.setdefault("Vary", "Sec-Fetch-Site, Origin")
         h.setdefault("Cache-Control", "no-store")
         h.setdefault("Content-Security-Policy", API_CSP)
 
@@ -198,12 +200,12 @@ class Guard:
         )
 
 
-LOGIN_PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>cctv-sd gateway</title><style>body{font:16px system-ui,sans-serif;max-width:26em;margin:4em auto;padding:0 1em}
-input,button{font:inherit;padding:.5em;width:100%;box-sizing:border-box;margin:.3em 0}</style>
-<h1>cctv-sd gateway</h1><p>Open the address that the gateway printed when it started, or enter its key here.</p>
-<form method="post" action="/login"><input name="key" type="password" autocomplete="off" aria-label="Key" autofocus>
-<button>Open</button></form></html>"""
+LOGIN_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="text-scale" content="scale">
+<title>cctv-sd gateway</title><style>:root{color-scheme:light dark}body{font:16px/1.45 system-ui,sans-serif;max-width:26em;margin:4em auto;padding:0 1em}
+label{display:block;font-weight:600;margin:.8em 0 .25em}input,button{font:inherit;padding:.55em;width:100%;box-sizing:border-box;margin:.3em 0}:focus-visible{outline:3px solid #0071e3;outline-offset:2px}</style></head>
+<body><main><h1>cctv-sd gateway</h1><p>Open the address that the gateway printed when it started, or enter its key here.</p>
+<form method="post" action="/login"><label for="gw_key">Gateway key</label><input id="gw_key" name="key" type="password" autocomplete="current-password" autofocus>
+<button type="submit">Open</button></form></main></body></html>"""
 LOGIN_CSP = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 
@@ -389,7 +391,13 @@ def build_app(gw: CameraGateway, guard: Guard) -> web.Application:
             return guard.login() if guard.try_key(req.query["k"]) else login_page(401)
         if not guard.logged_in(req):
             return login_page(200)
-        return web.FileResponse(static_dir / "index.html", headers={"Content-Security-Policy": guard.ui_csp(req.headers["Host"])})
+        return web.FileResponse(
+            static_dir / "index.html",
+            headers={
+                "Content-Security-Policy": guard.ui_csp(req.headers["Host"]),
+                "Permissions-Policy": "camera=(), microphone=(self), geolocation=(), payment=(), usb=()",
+            },
+        )
 
     async def handle_login(req: web.Request) -> web.StreamResponse:
         post = await req.post()

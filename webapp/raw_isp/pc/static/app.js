@@ -1,13 +1,56 @@
 (function () {
+  "use strict";
   const $ = (id) => document.getElementById(id);
 
   async function postJson(url, data) {
-    const r = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
-    return r.json();
+    try {
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CCTV-Request": "1" },
+        body: JSON.stringify(data),
+      });
+      const j = await r.json().catch(() => ({ ok: false, error: `HTTP ${r.status}` }));
+      if (!r.ok || j.ok === false) $("src-err").textContent = j.error || `HTTP ${r.status}`;
+      return j;
+    } catch (e) {
+      $("src-err").textContent = "Server not reachable";
+      return { ok: false, error: String(e) };
+    }
+  }
+
+  // Coalesce rapid slider POSTs (trailing 70 ms batch per endpoint) to avoid 60 req/s floods
+  const pendingPatches = new Map();
+  function queuePost(url, patch) {
+    let entry = pendingPatches.get(url);
+    if (!entry) {
+      entry = { data: {}, timer: 0 };
+      pendingPatches.set(url, entry);
+    }
+    Object.assign(entry.data, patch);
+    if (!entry.timer) {
+      entry.timer = setTimeout(() => {
+        const batch = entry.data;
+        entry.data = {};
+        entry.timer = 0;
+        postJson(url, batch);
+      }, 70);
+    }
+  }
+
+  // Track active pointer/keyboard editing on telemetry-synced sliders so keyboard moves never snap back
+  const editingUntil = new Map();
+  const isEditing = (id) => {
+    const el = $(id);
+    if (!el) return false;
+    return document.activeElement === el || (editingUntil.get(id) || 0) > Date.now();
+  };
+  const markEdited = (id, ms = 700) => editingUntil.set(id, Date.now() + ms);
+  for (const id of ["s-exp", "s-gain"]) {
+    const el = $(id);
+    if (!el) continue;
+    el.addEventListener("pointerdown", () => markEdited(id, 3000));
+    el.addEventListener("pointerup", () => markEdited(id, 700));
+    el.addEventListener("input", () => markEdited(id, 700));
   }
 
   function drawHist(hist) {
@@ -52,11 +95,11 @@
       $("m-comp").textContent = `${f.comp_ratio.toFixed(1)}×`;
       $("hud-overlay").textContent =
         `#${f.seq} · ${f.mode} · ${(f.payload_bytes / 1024).toFixed(0)} KB · exp=${f.exp_lines}L · gain=${f.gain_x}× (code ${f.gain_code}) · ${f.sensor_fps} fps`;
-      if (!$("s-exp").matches(":active")) {
+      if (!isEditing("s-exp")) {
         $("s-exp").value = f.exp_lines;
         $("v-exp").textContent = String(f.exp_lines);
       }
-      if (!$("s-gain").matches(":active")) {
+      if (!isEditing("s-gain")) {
         $("s-gain").value = f.gain_code;
         $("v-gain").textContent = `${f.gain_code} (${f.gain_x}×)`;
       }
@@ -103,18 +146,50 @@
       $("i-tdn").value = ip.temporal_alpha; $("v-tdn").textContent = ip.temporal_alpha.toFixed(2);
       $("i-sh").value = ip.sharpen; $("v-sh").textContent = ip.sharpen.toFixed(2);
       $("i-hp").checked = !!ip.hot_pixel_fix;
-      $("manual-wb").style.display = ip.awb_mode === "manual" ? "block" : "none";
+      $("manual-wb").hidden = ip.awb_mode !== "manual";
     }
   }
 
+  let ws = null, wsTimer = 0, wsTries = 0, closingWs = false;
+  function stopWs() {
+    clearTimeout(wsTimer); wsTimer = 0;
+    if (ws) {
+      closingWs = true;
+      const w = ws; ws = null;
+      w.onclose = null;
+      try { w.close(); } catch (_) {}
+      closingWs = false;
+    }
+  }
   function connectWs() {
+    if (document.hidden || ws) return;
+    clearTimeout(wsTimer); wsTimer = 0;
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${proto}//${location.host}/ws/telemetry`);
-    ws.onmessage = (ev) => {
+    const sock = ws = new WebSocket(`${proto}//${location.host}/ws/telemetry`);
+    sock.onopen = () => {
+      if (sock !== ws) return;
+      wsTries = 0;
+    };
+    sock.onmessage = (ev) => {
+      if (sock !== ws) return;
       try { applyStatus(JSON.parse(ev.data)); } catch (_) {}
     };
-    ws.onclose = () => setTimeout(connectWs, 1000);
+    sock.onclose = () => {
+      if (sock !== ws) return;
+      ws = null;
+      if (closingWs || document.hidden) return;
+      $("conn-dot").className = "dot";
+      const delay = Math.min(15000, Math.round(1000 * Math.pow(1.5, wsTries++)));
+      $("hud-overlay").textContent = `Telemetry disconnected — retrying in ${(delay / 1000).toFixed(1)} s…`;
+      $("src-err").textContent = "Telemetry WebSocket offline — reconnecting…";
+      wsTimer = setTimeout(connectWs, delay);
+    };
   }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopWs();
+    else { wsTries = 0; connectWs(); }
+  });
+  addEventListener("pagehide", stopWs);
   connectWs();
 
   // Source switch
@@ -127,8 +202,8 @@
     } else if (mode === "file") {
       payload.raw_file = $("src-host").value.trim();
     }
-    await postJson("/api/source", payload);
-    $("live-img").src = `/api/stream.mjpeg?t=${Date.now()}`;
+    const res = await postJson("/api/source", payload);
+    if (res && res.ok) $("live-img").src = `/api/stream.mjpeg?t=${Date.now()}`;
   });
 
   // Sensor controls
@@ -138,31 +213,31 @@
   $("s-vts").addEventListener("change", () => postJson("/api/sensor", { vts: parseInt($("s-vts").value, 10) }));
   $("s-aet").addEventListener("input", () => {
     $("v-aet").textContent = Number($("s-aet").value).toFixed(2);
-    postJson("/api/sensor", { ae_target: parseFloat($("s-aet").value) });
+    queuePost("/api/sensor", { ae_target: parseFloat($("s-aet").value) });
   });
   $("s-exp").addEventListener("input", () => {
     $("s-ae").checked = false;
     const v = parseInt($("s-exp").value, 10);
     $("v-exp").textContent = String(v);
-    postJson("/api/sensor", { ae_enabled: false, exp_lines: v });
+    queuePost("/api/sensor", { ae_enabled: false, exp_lines: v });
   });
   $("s-gain").addEventListener("input", () => {
     $("s-ae").checked = false;
     const v = parseInt($("s-gain").value, 10);
     $("v-gain").textContent = String(v);
-    postJson("/api/sensor", { ae_enabled: false, gain_code: v });
+    queuePost("/api/sensor", { ae_enabled: false, gain_code: v });
   });
   $("s-lux").addEventListener("input", () => {
     const v = parseInt($("s-lux").value, 10);
     $("v-lux").textContent = `${v}%`;
-    postJson("/api/sensor", { mock_lux_pct: v });
+    queuePost("/api/sensor", { mock_lux_pct: v });
   });
 
   // ISP controls
   const bindSelect = (id, key) => {
     $(id).addEventListener("change", () => {
       const v = $(id).value;
-      if (id === "i-awb") $("manual-wb").style.display = v === "manual" ? "block" : "none";
+      if (id === "i-awb") $("manual-wb").hidden = v !== "manual";
       postJson("/api/isp", { [key]: v });
     });
   };
@@ -178,7 +253,7 @@
     $(id).addEventListener("input", () => {
       const v = parseFloat($(id).value);
       $(vid).textContent = digits > 0 ? v.toFixed(digits) : String(Math.round(v));
-      postJson("/api/isp", { [key]: v });
+      queuePost("/api/isp", { [key]: v });
     });
   };
   bindRange("i-bl", "v-bl", "black_level", 0);

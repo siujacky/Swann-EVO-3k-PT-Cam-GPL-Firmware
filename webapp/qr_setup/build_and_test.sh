@@ -60,14 +60,20 @@ if strings "$OUT/cctv-speak" | grep -Eq '^(eventfd2?|timerfd_create)$'; then
     echo "FAIL: eventfd/timerfd in cctv-speak"
     exit 1
 fi
-for vf in setup_mode.ulaw looking_qr.ulaw connected.ulaw; do
+for vf in setup_mode.ulaw looking_qr.ulaw connected.ulaw ip_is.ulaw dot.ulaw d0.ulaw d1.ulaw d2.ulaw d3.ulaw d4.ulaw d5.ulaw d6.ulaw d7.ulaw d8.ulaw d9.ulaw; do
     "$W/cctv-speak-native" --dry-run "$HERE/voice/$vf" >/dev/null
     qemu-arm-static "$OUT/cctv-speak" --dry-run "$HERE/voice/$vf" >/dev/null
 done
-echo "   cctv-speak ARMv7: $(stat -c %s "$OUT/cctv-speak") bytes (0 warnings, 0 eventfd/timerfd, 3 voice prompts OK)"
+"$W/cctv-speak-native" --dry-run --voice-dir "$HERE/voice" --ip 192.0.2.42 --repeat 2 >/dev/null
+qemu-arm-static "$OUT/cctv-speak" --dry-run --voice-dir "$HERE/voice" --ip 192.0.2.42 --repeat 2 >/dev/null
+! "$W/cctv-speak-native" --dry-run --voice-dir "$HERE/voice" --ip 999.1.2.3 >/dev/null 2>&1 || { echo "FAIL: invalid IP accepted"; exit 1; }
+echo "   cctv-speak ARMv7: $(stat -c %s "$OUT/cctv-speak") bytes (0 warnings, 0 eventfd/timerfd, 15 voice prompts + twice-spoken IPv4 OK)"
 
 echo "== 4. Verify S98qrsetup & S99network syntax with camera's own BusyBox"
-unsquashfs -q -no-xattrs -d "$W/bb" "$REPO/sdimage/release/v0.8/rootfs.sq" bin/busybox >/dev/null
+CACHE_REPO="${CACHE_REPO:-/mnt/c/cctv-1}"
+BB_SQ="$REPO/sdimage/release/v0.8/rootfs.sq"
+[ -f "$BB_SQ" ] || BB_SQ="$CACHE_REPO/sdimage/release/v0.8/rootfs.sq"
+unsquashfs -q -no-xattrs -d "$W/bb" "$BB_SQ" bin/busybox >/dev/null
 tr -d '\r' < "$HERE/S98qrsetup" > "$W/S98qrsetup"
 tr -d '\r' < "$REPO/sdimage/overlay/etc/init.d/S99network" > "$W/S99network"
 qemu-arm-static "$W/bb/bin/busybox" sh -n "$W/S98qrsetup"

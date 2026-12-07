@@ -14,13 +14,16 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import ipaddress
 import json
 import logging
 import math
+import re
+import socket
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import cv2
 import numpy as np
@@ -52,6 +55,160 @@ from isp_pipeline import (  # noqa: E402
 )
 
 log = logging.getLogger("raw_isp.server")
+
+API_CSP = "default-src 'none'; frame-ancestors 'none'; sandbox"
+_HOST_RE = re.compile(r"^[a-z0-9.\-\[\]:]+$")
+_BLOCKED_IPS = {
+    ipaddress.ip_address("169.254.169.254"),  # AWS / GCP / Azure IMDS
+    ipaddress.ip_address("169.254.170.2"),    # AWS ECS task metadata
+    ipaddress.ip_address("100.100.100.200"),  # Alibaba Cloud metadata
+    ipaddress.ip_address("fd00:ec2::254"),    # AWS IPv6 IMDS
+}
+
+
+class AccessError(PermissionError):
+    """Raised when a path escapes the configured file_root."""
+
+
+def validate_raw_file(raw_file: str, file_root: Path) -> Path:
+    """Resolve raw_file strictly inside file_root (blocking .. traversal and symlink escapes)."""
+    if not isinstance(raw_file, str) or not raw_file.strip() or "\x00" in raw_file:
+        raise ValueError("raw_file must be a non-empty file path")
+    root = file_root.resolve()
+    cand = Path(raw_file.strip())
+    if not cand.is_absolute():
+        cand = root / cand
+    try:
+        resolved = cand.resolve(strict=True)
+    except OSError as exc:
+        raise ValueError(f"raw_file not accessible: {exc.strerror or exc}") from None
+    try:
+        resolved.relative_to(root)
+    except ValueError:
+        raise AccessError("raw_file must stay inside the allowed file root") from None
+    if not resolved.is_file():
+        raise ValueError("raw_file must be a regular file")
+    return resolved
+
+
+def validate_tcp_target(host: Any, port: Any) -> Tuple[str, int]:
+    """Validate cam_rawcap TCP target: loopback/RFC1918/link-local IP only, no cloud metadata, port 1..65535."""
+    if isinstance(port, bool):
+        raise ValueError("tcp_port must be an integer 1..65535")
+    try:
+        port_i = int(port)
+    except (TypeError, ValueError):
+        raise ValueError("tcp_port must be an integer 1..65535") from None
+    if not (1 <= port_i <= 65535):
+        raise ValueError("tcp_port must be in 1..65535")
+
+    if not isinstance(host, str):
+        raise ValueError("tcp_host must be a string")
+    h = host.strip()
+    if not h or len(h) > 253 or any(c.isspace() or c in "/@\\" for c in h):
+        raise ValueError("invalid tcp_host")
+
+    addrs: List[ipaddress.IPv4Address | ipaddress.IPv6Address] = []
+    try:
+        addrs.append(ipaddress.ip_address(h.strip("[]")))
+    except ValueError:
+        try:
+            infos = socket.getaddrinfo(h, port_i, type=socket.SOCK_STREAM)
+        except OSError:
+            raise ValueError("tcp_host could not be resolved") from None
+        for info in infos:
+            try:
+                addrs.append(ipaddress.ip_address(info[4][0].split("%", 1)[0]))
+            except ValueError:
+                pass
+    if not addrs:
+        raise ValueError("tcp_host resolved to no IP addresses")
+
+    for ip in addrs:
+        if ip in _BLOCKED_IPS:
+            raise ValueError(f"refused metadata address: {ip}")
+        if ip.is_unspecified or ip.is_multicast or ip.is_reserved:
+            raise ValueError(f"refused non-unicast address: {ip}")
+        if not (ip.is_loopback or ip.is_private or ip.is_link_local):
+            raise ValueError(f"tcp_host must resolve to a loopback or private LAN IP, not {ip}")
+    return h, port_i
+
+
+class RawGuard:
+    """Host, Origin, Sec-Fetch-Site, CSRF header and security-header guard for raw_server."""
+
+    def __init__(self, bind_host: str = "127.0.0.1", port: Optional[int] = None) -> None:
+        self.bind_host = bind_host.lower()
+        self.port = port
+        self.allowed_names: Set[str] = {"localhost", "127.0.0.1", "[::1]"}
+        if self.bind_host not in ("0.0.0.0", "::", ""):
+            self.allowed_names.add(self.bind_host)
+
+    def _host_ok(self, host: str) -> bool:
+        if not host or not _HOST_RE.match(host):
+            return False
+        if host.startswith("["):
+            if "]:" in host:
+                name, p = host.rsplit(":", 1)
+            else:
+                name, p = host, ""
+        elif ":" in host:
+            name, p = host.rsplit(":", 1)
+        else:
+            name, p = host, ""
+        if name not in self.allowed_names:
+            return False
+        if p:
+            if not p.isdigit():
+                return False
+            pi = int(p)
+            if not (1 <= pi <= 65535):
+                return False
+            if self.port is not None and pi != self.port:
+                return False
+        elif self.port is not None and self.port != 80:
+            return False
+        return True
+
+    def refuse(self, req: web.Request) -> Optional[Tuple[int, str]]:
+        host = req.headers.get("Host", "").strip().lower()
+        if not self._host_ok(host):
+            return 403, "unknown Host"
+        origin = req.headers.get("Origin")
+        if origin is not None and origin.lower() not in (f"http://{host}", f"https://{host}"):
+            return 403, "foreign Origin"
+        sfs = req.headers.get("Sec-Fetch-Site")
+        if sfs is not None and sfs.lower() not in ("same-origin", "none"):
+            return 403, "cross-site request refused"
+        if req.method not in ("GET", "HEAD", "OPTIONS") and req.headers.get("X-CCTV-Request") != "1":
+            return 403, "X-CCTV-Request: 1 header required"
+        return None
+
+    @web.middleware
+    async def middleware(self, req: web.Request, handler: Any) -> web.StreamResponse:
+        why = self.refuse(req)
+        if why:
+            return web.json_response({"ok": False, "error": why[1]}, status=why[0])
+        return await handler(req)
+
+    async def on_prepare(self, req: web.Request, resp: web.StreamResponse) -> None:
+        h = resp.headers
+        h["X-Frame-Options"] = "DENY"
+        h["X-Content-Type-Options"] = "nosniff"
+        h["Referrer-Policy"] = "same-origin"
+        h["Cross-Origin-Resource-Policy"] = "same-origin"
+        h["Cross-Origin-Opener-Policy"] = "same-origin"
+        h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+        h.setdefault("Vary", "Sec-Fetch-Site, Origin")
+        h.setdefault("Cache-Control", "no-store")
+        h.setdefault("Content-Security-Policy", API_CSP)
+
+    @staticmethod
+    def ui_csp(host: str) -> str:
+        return (
+            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
+            f"connect-src 'self' ws://{host} wss://{host}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+        )
 
 
 class SyntheticSensorSource:
@@ -212,8 +369,12 @@ class RawDecodeEngine:
         raw_file: Optional[str] = None,
         demo_fps: float = 10.0,
         auth_token: str = "",
+        file_root: Optional[Path] = None,
     ) -> None:
         self.source_mode = source_mode  # demo | tcp | file
+        self.file_root = (file_root if file_root is not None else Path.cwd()).resolve()
+        if source_mode == "tcp":
+            tcp_host, tcp_port = validate_tcp_target(tcp_host, tcp_port)
         self.tcp_host = tcp_host
         self.tcp_port = tcp_port
         self.raw_file = raw_file
@@ -412,11 +573,17 @@ class RawDecodeEngine:
             await asyncio.sleep(max(0.005, interval - dt))
 
     async def _run_file(self) -> None:
-        if not self.raw_file or not Path(self.raw_file).is_file():
-            self.last_error = f"Raw file not found: {self.raw_file}"
+        if not self.raw_file:
+            self.last_error = "Raw file not set"
             self.connected = False
             return
-        raw = Path(self.raw_file).read_bytes()
+        try:
+            safe_path = validate_raw_file(self.raw_file, self.file_root)
+        except (AccessError, ValueError) as exc:
+            self.last_error = str(exc)
+            self.connected = False
+            return
+        raw = safe_path.read_bytes()
         frames: List[Tuple[RawFrameHeader, bytes]] = []
         pos = 0
         while pos + WIRE_HDR_SIZE <= len(raw):
@@ -548,8 +715,10 @@ class RawDecodeEngine:
 ENGINE_KEY = web.AppKey("engine", RawDecodeEngine)
 
 
-def build_app(engine: RawDecodeEngine) -> web.Application:
-    app = web.Application(client_max_size=256 * 1024)
+def build_app(engine: RawDecodeEngine, guard: Optional[RawGuard] = None) -> web.Application:
+    g = guard or RawGuard()
+    app = web.Application(client_max_size=256 * 1024, middlewares=[g.middleware])
+    app.on_response_prepare.append(g.on_prepare)
     app[ENGINE_KEY] = engine
     static_dir = HERE / "static"
 
@@ -562,39 +731,82 @@ def build_app(engine: RawDecodeEngine) -> web.Application:
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
 
-    async def handle_index(_req: web.Request) -> web.FileResponse:
-        return web.FileResponse(static_dir / "index.html", headers={"Cache-Control": "no-store"})
+    async def _read_json_obj(req: web.Request) -> Tuple[Optional[Dict[str, Any]], Optional[web.Response]]:
+        try:
+            body = await req.json()
+        except (json.JSONDecodeError, ValueError, TypeError, UnicodeDecodeError):
+            return None, web.json_response({"ok": False, "error": "Invalid JSON body"}, status=400)
+        if not isinstance(body, dict):
+            return None, web.json_response({"ok": False, "error": "JSON object required"}, status=400)
+        return body, None
+
+    async def handle_index(req: web.Request) -> web.FileResponse:
+        host = req.headers.get("Host", "127.0.0.1").strip().lower()
+        return web.FileResponse(
+            static_dir / "index.html",
+            headers={"Cache-Control": "no-store", "Content-Security-Policy": g.ui_csp(host)},
+        )
 
     async def handle_status(_req: web.Request) -> web.Response:
         return web.json_response(engine.status_dict())
 
     async def handle_isp_post(req: web.Request) -> web.Response:
-        body = await req.json()
-        if not isinstance(body, dict):
-            return web.json_response({"ok": False, "error": "JSON object required"}, status=400)
-        engine.isp.params.update(body)
+        body, err = await _read_json_obj(req)
+        if err is not None:
+            return err
+        assert body is not None
+        try:
+            engine.isp.params.update(body)
+        except (ValueError, TypeError) as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
         if body.get("reset_temporal"):
             engine.isp.reset_temporal()
         engine.trigger_reprocess()
         return web.json_response({"ok": True, "isp": engine.isp.params.to_dict()})
 
     async def handle_sensor_post(req: web.Request) -> web.Response:
-        body = await req.json()
-        if not isinstance(body, dict):
-            return web.json_response({"ok": False, "error": "JSON object required"}, status=400)
-        engine.queue_sensor_cmd(body)
+        body, err = await _read_json_obj(req)
+        if err is not None:
+            return err
+        assert body is not None
+        try:
+            engine.queue_sensor_cmd(body)
+        except (ValueError, TypeError) as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
         return web.json_response({"ok": True, "sensor": engine.sensor_state})
 
     async def handle_source_post(req: web.Request) -> web.Response:
-        body = await req.json()
+        body, err = await _read_json_obj(req)
+        if err is not None:
+            return err
+        assert body is not None
         mode = str(body.get("source_mode", "demo"))
         if mode not in ("demo", "tcp", "file"):
             return web.json_response({"ok": False, "error": "Invalid source_mode"}, status=400)
+        tcp_host = body.get("tcp_host")
+        tcp_port = body.get("tcp_port")
+        raw_file = body.get("raw_file")
+        if mode == "tcp":
+            try:
+                tcp_host, tcp_port = validate_tcp_target(
+                    tcp_host if tcp_host is not None else engine.tcp_host,
+                    tcp_port if tcp_port is not None else engine.tcp_port,
+                )
+            except ValueError as exc:
+                return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        elif mode == "file":
+            try:
+                resolved = validate_raw_file(str(raw_file or ""), engine.file_root)
+                raw_file = str(resolved)
+            except AccessError as exc:
+                return web.json_response({"ok": False, "error": str(exc)}, status=403)
+            except ValueError as exc:
+                return web.json_response({"ok": False, "error": str(exc)}, status=400)
         await engine.switch_source(
             source_mode=mode,
-            tcp_host=body.get("tcp_host"),
-            tcp_port=body.get("tcp_port"),
-            raw_file=body.get("raw_file"),
+            tcp_host=tcp_host,
+            tcp_port=tcp_port,
+            raw_file=raw_file,
             auth_token=body.get("auth_token"),
         )
         return web.json_response({"ok": True, "source_mode": mode})
@@ -712,6 +924,7 @@ def main() -> None:
     src.add_argument("--file", help="Inspect/decode a saved RAW1 probe/burst dump file")
     p.add_argument("--bind", default="127.0.0.1", help="HTTP bind address (default 127.0.0.1)")
     p.add_argument("--port", type=int, default=8090, help="HTTP web server port (default 8090)")
+    p.add_argument("--file-root", default="", help="Root directory allowed for file inspector mode (default: --file parent or cwd)")
     p.add_argument("--auth-token", default="", help="AUTH token to send to cam_rawcap TCP stream")
     p.add_argument("--demo-fps", type=float, default=10.0, help="Synthetic demo frame rate (default 10)")
     p.add_argument("-v", "--verbose", action="store_true")
@@ -737,6 +950,9 @@ def main() -> None:
         source_mode = "file"
         raw_file = args.file
 
+    file_root = Path(args.file_root).resolve() if args.file_root else (
+        Path(raw_file).resolve().parent if raw_file else Path.cwd().resolve()
+    )
     engine = RawDecodeEngine(
         source_mode=source_mode,
         tcp_host=tcp_host,
@@ -744,8 +960,9 @@ def main() -> None:
         raw_file=raw_file,
         demo_fps=args.demo_fps,
         auth_token=args.auth_token,
+        file_root=file_root,
     )
-    app = build_app(engine)
+    app = build_app(engine, RawGuard(bind_host=args.bind, port=args.port))
     log.info("PC RAW ISP decode server listening on http://%s:%d (source=%s)", args.bind, args.port, source_mode)
     web.run_app(app, host=args.bind, port=args.port, print=None)
 

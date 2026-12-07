@@ -247,8 +247,49 @@ const world = opt => makeWorld(cfg, opt);
   W.el('sethome').onclick(); await W.flush(); check('Set Home asks first (it survives every restart)', W.posts('/api/ptz').every(x => !/set_home/.test(x.body)) && W.el('sheet').hidden === false);
   W = await world({ replies: { '/api/debug': { time_utc: new Date(1e12).toISOString(), callhome: { hosts: ['a.example'], destinations: ['1.2.3.4:443'], blocked_connects: 2, blocked_dns: 1 }, router_ping: { gateway: 'r', last_ms: null, sent: 30, lost: 5, fails_in_row: 4 } } } });
   check('Debug: the blocked call-home hosts and addresses, and "4 in a row"', /a\.example/.test(W.el('dbg_privacy').innerHTML) && /1\.2\.3\.4/.test(W.el('dbg_privacy').innerHTML) && /4 in a row/.test(W.el('dbg_health').innerHTML));
-  W = await world({ replies: { '/api/debug': { time_utc: 'x', load: '<img src=x>', firmware: '<b>', router_ping: { gateway: '<i>', last_ms: 1, sent: 3, lost: 0 }, watchdog: '<u>' } } });
-  check('camera-supplied text is escaped', !/<img|<b>|<i>|<u>/.test(W.el('dbg_health').innerHTML + W.el('wd').innerHTML), W.el('dbg_health').innerHTML.slice(0, 200));
+  W = await world({ replies: { '/api/debug': { time_utc: 'x', load: '<img src=x>', firmware: '<b>', router_ping: { gateway: '<i>', last_ms: '<svg onload=1>', sent: '<b>3</b>', lost: '<i>1</i>', fails_in_row: '<img src=y>' }, watchdog: '<u>' } } });
+  check('camera-supplied text is escaped (including router_ping stats)', !/<img|<b>|<i>|<u>|<svg/.test(W.el('dbg_health').innerHTML + W.el('wd').innerHTML), W.el('dbg_health').innerHTML.slice(0, 260));
+
+  // Hardening regressions: 401/429 backoff, keyboard PTT, Blob AudioWorklet
+  W = await world({ replies: { '/api/status': { __status: 401 }, '/api/debug': { __status: 401 } } });
+  const reqsAt0 = W.gets('/api/status');
+  await W.advance(10000);
+  check('401 polling backoff stops 1s request storms', W.gets('/api/status') - reqsAt0 <= 2 && /Sign-in required/.test(W.el('online_t').textContent), [W.gets('/api/status') - reqsAt0, W.el('online_t').textContent]);
+
+  W = await world({ password: true });
+  W.el('bptt').fire('keydown', { key: ' ', repeat: false }); await W.flush(); W.mics[0].grant(); await W.flush(); W.talks()[0].msg({ type: 'ready' }); await W.flush();
+  check('keyboard PTT: Space keydown starts talk', W.eval('tOn') === true && W.talks().length === 1);
+  W.el('bptt').fire('keyup', { key: ' ' }); await W.flush();
+  check('keyboard PTT: Space keyup stops talk', W.eval('tOn') === false && W.talks()[0].closed && W.mics[0].stopped === 1);
+
+  W = await world({ password: true, worklet: 'fast' });
+  W.el('bptt').fire('pointerdown'); await W.flush(); W.mics[0].grant(); await W.flush(); W.talks()[0].msg({ type: 'ready' }); await W.flush();
+  W.nodes[0].pcm(0.1, 2048); W.nodes[0].pcm(0.1, 2048);
+  check('Blob AudioWorklet used when available (keeps ScriptProcessor fallback)', W.modules.length === 1 && W.nodes.length === 1 && W.sps.length === 0 && W.talks()[0].sent.length >= 1, [W.modules.length, W.nodes.length, W.sps.length, W.talks()[0].sent.length]);
+
+
+  // OTA panel: A/B Dual-Slot vs Legacy mtd3 display + X-OTA-Target / X-OTA-Legacy headers
+  W = await world({ replies: { '/api/ota/status': { ok: true, ab_mode: true, running_slot: 'a', active_slot: 'a', try_slot: '', try_left: 0, slot_bytes: 3473408, platform: 'swann-se3kpt', ota_mode: 'ab_slots', max_ota_bytes: 3473408, fw_version: 'v0.10', fw_sha256: '' },
+    '/api/ota/upload': { ok: true, mode: 'ab_slots', written_slot: 'b', bytes: 1024 } } });
+  await W.goto('system'); await W.flush();
+  check('OTA panel displays A/B Dual-Slot mode cleanly', /A\/B Dual-Slot/.test(W.el('ota_slot').textContent) && W.el('ota_upload').disabled === false && W.el('ota_switch').disabled === false, W.el('ota_slot').textContent);
+  W.el('ota_file').files = [{ name: 'fw.sq', size: 1024 }];
+  W.el('ota_upload').onclick(); await W.flush(); W.el('sheet_ok').onclick(); await W.flush();
+  const abPost = W.posts('/api/ota/upload')[0];
+  check('A/B OTA upload sends X-OTA-Target: swann-se3kpt without X-OTA-Legacy', abPost && abPost.headers['X-OTA-Target'] === 'swann-se3kpt' && !abPost.headers['X-OTA-Legacy'], abPost && abPost.headers);
+
+  W = await world({ replies: { '/api/ota/status': { ok: true, ab_mode: false, running_slot: 'ram', active_slot: 'a', try_slot: '', try_left: 0, slot_bytes: 3473408, platform: 'swann-se3kpt', ota_mode: 'legacy_mtd3', max_ota_bytes: 2097152, fw_version: 'v0.10', fw_sha256: '' },
+    '/api/ota/upload': { ok: true, mode: 'legacy_mtd3', written_slot: 'mtd3', bytes: 1024, rebooting: true } } });
+  await W.goto('system'); await W.flush();
+  check('OTA panel displays Legacy mtd3 mode cleanly and disables A/B switch', /Legacy mtd3/.test(W.el('ota_slot').textContent) && W.el('ota_upload').disabled === false && W.el('ota_switch').disabled === true, W.el('ota_slot').textContent);
+  W.el('ota_file').files = [{ name: 'fw.sq', size: 1024 }];
+  W.el('ota_sha').value = '';
+  await W.el('ota_upload').onclick(); await W.flush();
+  check('Legacy mtd3 requires 64-hex SHA-256 before uploading', W.posts('/api/ota/upload').length === 0 && /SHA-256/.test(W.el('msg_ota').textContent), W.el('msg_ota').textContent);
+  W.el('ota_sha').value = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+  W.el('ota_upload').onclick(); await W.flush(); W.el('sheet_ok').onclick(); await W.flush();
+  const lgPost = W.posts('/api/ota/upload')[0];
+  check('Legacy mtd3 OTA upload sends X-OTA-Target: swann-se3kpt and X-OTA-Legacy: 1', lgPost && lgPost.headers['X-OTA-Target'] === 'swann-se3kpt' && lgPost.headers['X-OTA-Legacy'] === '1', lgPost && lgPost.headers);
   if (html08) {
     const tz = h => (0, eval)('(' + /const TZ = (\{[\s\S]*?\});/.exec(h)[1] + ')');
     const a = tz(html), b8 = tz(html08);

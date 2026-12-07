@@ -24,11 +24,27 @@ static int valid_slot_char(const char *s, char *out) {
     return 0;
 }
 
-static void clean_str(char *dst, size_t n, const char *src) {
+static int is_safe_ver_char(unsigned char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+           c == '.' || c == '_' || c == '-' || c == '+' || c == ' ';
+}
+
+static void clean_ver(char *dst, size_t n, const char *src) {
     size_t i = 0;
     for (; src[i] && i + 1 < n; i++) {
         unsigned char c = (unsigned char)src[i];
-        if (c < 0x20 || c > 0x7e) break;
+        if (!is_safe_ver_char(c)) break;
+        dst[i] = (char)c;
+    }
+    dst[i] = 0;
+}
+
+static void clean_hex(char *dst, size_t n, const char *src) {
+    size_t i = 0;
+    for (; src[i] && i + 1 < n; i++) {
+        unsigned char c = (unsigned char)src[i];
+        if (c >= 'A' && c <= 'F') c = (unsigned char)(c - 'A' + 'a');
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) break;
         dst[i] = (char)c;
     }
     dst[i] = 0;
@@ -57,10 +73,10 @@ int ab_state_load(const char *path, struct ab_state *st) {
             st->try_left = (x >= 0 && x <= 10) ? (int)x : 0;
         } else if (!strcmp(k, "boot_count")) {
             st->boot_count = (uint32_t)strtoul(v, NULL, 10);
-        } else if (!strcmp(k, "sha_a")) clean_str(st->sha_a, sizeof st->sha_a, v);
-        else if (!strcmp(k, "sha_b")) clean_str(st->sha_b, sizeof st->sha_b, v);
-        else if (!strcmp(k, "ver_a")) clean_str(st->ver_a, sizeof st->ver_a, v);
-        else if (!strcmp(k, "ver_b")) clean_str(st->ver_b, sizeof st->ver_b, v);
+        } else if (!strcmp(k, "sha_a")) clean_hex(st->sha_a, sizeof st->sha_a, v);
+        else if (!strcmp(k, "sha_b")) clean_hex(st->sha_b, sizeof st->sha_b, v);
+        else if (!strcmp(k, "ver_a")) clean_ver(st->ver_a, sizeof st->ver_a, v);
+        else if (!strcmp(k, "ver_b")) clean_ver(st->ver_b, sizeof st->ver_b, v);
         else if (!strcmp(k, "size_a")) st->size_a = (uint32_t)strtoul(v, NULL, 10);
         else if (!strcmp(k, "size_b")) st->size_b = (uint32_t)strtoul(v, NULL, 10);
     }
@@ -86,6 +102,12 @@ int ab_state_save(const char *path, const struct ab_state *st) {
     mkdir_parent(path);
     char tmp[512];
     if (snprintf(tmp, sizeof tmp, "%s.tmp.%d", path, (int)getpid()) >= (int)sizeof tmp) return -1;
+    char sha_a[sizeof st->sha_a], sha_b[sizeof st->sha_b];
+    char ver_a[sizeof st->ver_a], ver_b[sizeof st->ver_b];
+    clean_hex(sha_a, sizeof sha_a, st->sha_a);
+    clean_hex(sha_b, sizeof sha_b, st->sha_b);
+    clean_ver(ver_a, sizeof ver_a, st->ver_a);
+    clean_ver(ver_b, sizeof ver_b, st->ver_b);
     char buf[1024];
     int n = snprintf(buf, sizeof buf,
         "# cctv-sd A/B slot state (atomic)\n"
@@ -104,8 +126,8 @@ int ab_state_save(const char *path, const struct ab_state *st) {
         st->try_slot ? st->try_left : 0,
         st->boot_count,
         st->size_a, st->size_b,
-        st->sha_a, st->sha_b,
-        st->ver_a, st->ver_b);
+        sha_a, sha_b,
+        ver_a, ver_b);
     if (n <= 0 || (size_t)n >= sizeof buf) return -1;
 
     int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);

@@ -28,6 +28,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RECORDINGS = HERE.parent.parent / "sdimage" / "tests"
+if not (RECORDINGS / "qp_6s.h264").exists():
+    _alt = Path(os.environ.get("CACHE_REPO", "/mnt/c/cctv-1")) / "sdimage" / "tests"
+    if (_alt / "qp_6s.h264").exists():
+        RECORDINGS = _alt
 REAL_SD_SPS = base64.b64decode("Z2QAH6wa0B4C3TcFAQVAAAD6AAAnEAE=")
 REAL_HD_SPS = base64.b64decode("Z2QAMqwa0AUAHjTcFAQVAAADA+gAAJxABA==")
 REAL_PPS = base64.b64decode("aO4xshs=")
@@ -527,7 +531,14 @@ async def t_video(cmd: list[str]) -> None:
 async def t_fua(cmd: list[str]) -> None:
     """real recordings, packetized at 1400 B (vf-rtspd) / 1392 B (vendor server): every access unit must arrive"""
     for rec, maxp, nosei in (("qp_6s.h264", 1400, False), ("qp_6s.h264", 1392, True), ("dir_center.h264", 1400, False), ("final.h264", 1400, True)):
-        aus = group_aus(split_annexb((RECORDINGS / rec).read_bytes()))
+        rp = RECORDINGS / rec
+        if rp.exists():
+            aus = group_aus(split_annexb(rp.read_bytes()))
+        else:
+            # Standalone fallback when *.h264 camera captures are not present in repo
+            aus = [[REAL_SD_SPS, REAL_PPS, b"\x65" + bytes((i * 17) & 0xFF for i in range(4200))]]
+            for k in range(1, 20):
+                aus.append([b"\x41" + bytes(((k * 31 + i) & 0xFF) for i in range(2900 if k % 2 else 900))])
         if nosei:
             aus = [[n for n in a if (n[0] & 31) != 6] for a in aus]
         while aus and not is_idr(aus[0]):
@@ -712,7 +723,7 @@ async def t_talk(cmd: list[str]) -> None:
         check("the password is removed: the running talk ends within 2 s", gone and rtsp.teardowns == 3, (gone, rtsp.teardowns))
     async with Run(cmd, "talk open", MockRtsp()) as (md, rtsp):
         code, ws = await md.ws("/ws/talk")
-        check("no camera password: /ws/talk is allowed with a valid token and Origin", code == 101, code)
+        check("no camera password: /ws/talk is refused with 403 even with a valid token", code == 403, code)
         ws and await ws.close()
         await asyncio.sleep(0.2)
         code, ws = await md.ws("/ws/audio")

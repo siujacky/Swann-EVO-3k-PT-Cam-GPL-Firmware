@@ -57,8 +57,8 @@
 #define MBEDTLS_SSL_SERVER_NAME_INDICATION
 #define MBEDTLS_SSL_RENEGOTIATION
 
-/* Keep per-connection RAM tiny (8 KiB buffers instead of 16 KiB) */
-#define MBEDTLS_SSL_IN_CONTENT_LEN  8192
+/* 16 KiB RX (RFC 5246 max TLS record for large HTTPS POST / OTA uploads); 8 KiB TX */
+#define MBEDTLS_SSL_IN_CONTENT_LEN  16384
 #define MBEDTLS_SSL_OUT_CONTENT_LEN 8192
 
 #define MBEDTLS_PLATFORM_C

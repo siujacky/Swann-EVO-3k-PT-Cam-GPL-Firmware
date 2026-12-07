@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg: #0c0f14;
   --panel: #151a22;
   --border: #252d3a;
@@ -9,12 +10,17 @@
   --bad: #ef4444;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid rgba(59, 130, 246, .75); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 body {
   margin: 0;
   font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: var(--bg);
   color: var(--text);
 }
+.brand-title { margin: 0; font-size: 14px; font-weight: 700; }
+.port-in { width: 76px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; color: var(--muted); }
 .topbar {
   display: flex;
@@ -58,7 +64,7 @@ body {
   grid-template-columns: 1fr 330px;
   gap: 12px;
   padding: 12px;
-  min-height: calc(100vh - 48px);
+  min-height: calc(100dvh - 48px);
 }
 @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
 
@@ -100,7 +106,7 @@ body {
 .hint { margin-top: 5px; color: #fca5a5; min-height: 15px; }
 
 .sidebar { display: flex; flex-direction: column; gap: 10px; }
-.panel h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.panel h2, .panel h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .field { margin-bottom: 8px; }
 .field label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 3px; color: #cbd5e1; }
 .field .val { font-family: ui-monospace, Consolas, monospace; color: #93c5fd; }
@@ -118,3 +124,6 @@ select, input[type="text"], input[type="number"] {
 .row select { flex: 1 1 160px; width: auto; }
 .row input[type="text"] { flex: 1 1 120px; width: auto; }
 input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

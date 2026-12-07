@@ -6,10 +6,23 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const dur = s => Math.floor(s / 86400) + 'd ' + Math.floor(s % 86400 / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm';
 const okv = (v, t, f) => v ? '<span class=ok>' + t + '</span>' : '<span class=bad>' + f + '</span>';
 
+let authStopped = false, refBusy = 0, dbgBusy = 0, gwBusy = 0, lastEv = '';
 async function get(u) {
   try {
-    const r = await fetch(u, { cache: 'no-store' });
-    return r.ok ? await r.json() : null;
+    const opts = { cache: 'no-store' };
+    if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) opts.signal = AbortSignal.timeout(5000);
+    const r = await fetch(u, opts);
+    if (r.status === 401) {
+      if (!authStopped) {
+        authStopped = true;
+        setOnline(false, 'Session expired — reopen from terminal');
+        toast('Gateway session expired — reopen printed URL');
+        stopVideoStream(); stopListen(true); stopTalk();
+      }
+      return null;
+    }
+    if (r.ok) { authStopped = false; return await r.json(); }
+    return null;
   } catch (e) { return null; }
 }
 async function post(u, data) {
@@ -33,24 +46,31 @@ function say(id, j, okText) {
 let toastT = 0;
 function toast(t) {
   const e = $('toast');
-  e.textContent = t; e.hidden = false;
+  e.textContent = t; e.classList.add('on');
   clearTimeout(toastT);
-  toastT = setTimeout(() => { e.hidden = true; }, 1900);
+  toastT = setTimeout(() => { e.classList.remove('on'); }, 1900);
 }
 function ask(text, okLabel, red) {
   return new Promise(done => {
+    const prev = document.activeElement, app = document.querySelector('.app');
     $('sheet_text').textContent = text;
     $('sheet_ok').textContent = okLabel || 'OK';
     $('sheet_ok').className = red === false ? '' : 'red';
+    if (app) app.inert = true;
     $('sheet').hidden = false;
     $('sheet_cancel').focus();
     const end = v => {
       $('sheet').hidden = true;
+      if (app) app.inert = false;
       $('sheet_ok').onclick = $('sheet_cancel').onclick = $('sheet').onclick = null;
       document.removeEventListener('keydown', key);
+      if (prev && prev.focus) prev.focus();
       done(v);
     };
-    const key = e => { if (e.key === 'Escape') end(false); };
+    const key = e => {
+      if (e.key === 'Escape') { e.preventDefault(); end(false); }
+      else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === $('sheet_ok') ? $('sheet_cancel') : $('sheet_ok')).focus(); }
+    };
     document.addEventListener('keydown', key);
     $('sheet_ok').onclick = () => end(true);
     $('sheet_cancel').onclick = () => end(false);
@@ -58,16 +78,18 @@ function ask(text, okLabel, red) {
   });
 }
 function copyText(t) {
-  if (navigator.clipboard && window.isSecureContext) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function' && window.isSecureContext) {
     navigator.clipboard.writeText(t).then(() => toast('Copied'), () => fallbackCopy(t));
   } else fallbackCopy(t);
 }
 function fallbackCopy(t) {
+  const prev = document.activeElement;
   const a = document.createElement('textarea');
   a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0';
   document.body.appendChild(a); a.select();
   let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
   a.remove();
+  if (prev && prev.focus) prev.focus();
   toast(ok ? 'Copied' : 'Copy failed');
 }
 function setSwitch(id, on) {
@@ -225,7 +247,7 @@ function startVideoStream() {
   ws.onmessage = ev => {
     if (ws !== videoWs) return;
     if (typeof ev.data === 'string') {
-      const msg = JSON.parse(ev.data);
+      let msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
       if (msg.type === 'info') onStreamInfo(msg);
       else if (msg.type === 'status' && !msg.live) vidNote(msg.error ? 'Camera: ' + msg.error : 'Waiting for the camera…');
       return;
@@ -265,9 +287,13 @@ function watchVideo() {
 
 // shown and wanted: run; hidden tab or another view: stop everything
 function syncMedia() {
-  if (!wantVideo()) { stopVideoStream(); stopListen(true); stopTalk(); return; }
-  if (!videoWs && !vidTimer) { vidTries = 0; startVideoStream(); }
-  if (listenWant && !listenOn) startListen();
+  if (!wantVideo()) {
+    if (recorder && recorder.state === 'recording') { try { recorder.stop(); } catch (e) {} }
+    stopVideoStream(); stopListen(true); stopTalk();
+    return;
+  }
+  if (!videoWs && !vidTimer && !authStopped) { vidTries = 0; startVideoStream(); }
+  if (listenWant && !listenOn && !authStopped) startListen();
 }
 
 $('mode_sd').onclick = () => { streamMode = 'sd'; vidTries = 0; startVideoStream(); if (listenOn) startListen(); };
@@ -385,7 +411,7 @@ function startListen() {
   ws.onmessage = ev => {
     if (ws !== audioWs) return;
     if (typeof ev.data === 'string') {
-      const msg = JSON.parse(ev.data);
+      let msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
       if (msg.type === 'level') {
         const db = Number(msg.dbfs);
         $('dbfs_rx').textContent = (db <= -90 ? '–' : db.toFixed(0)) + ' dBFS';
@@ -474,7 +500,7 @@ async function startTalk() {
   const ws = talkWs = new WebSocket(wsUrl('/ws/talk'));
   ws.onmessage = ev => {
     if (ws !== talkWs || typeof ev.data !== 'string') return;
-    const msg = JSON.parse(ev.data);
+    let msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
     if (msg.type === 'error') no(msg.error);
     else if (msg.type === 'ready' && !talkActive) {
       if (!held()) { stopTalk(); return; }
@@ -549,10 +575,25 @@ $('btn_ptt').addEventListener('pointerdown', e => {
   $('btn_ptt').setPointerCapture && $('btn_ptt').setPointerCapture(e.pointerId);
   startTalk();
 });
+$('btn_ptt').addEventListener('keydown', e => {
+  if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+    e.preventDefault();
+    if (talkLocked) { stopTalk(); return; }
+    startTalk();
+  }
+});
+$('btn_ptt').addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') pttRelease(); });
 const pttRelease = () => { if (talkWant && !talkLocked) stopTalk(); };
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) $('btn_ptt').addEventListener(t, pttRelease);
 addEventListener('blur', pttRelease);
-addEventListener('pagehide', () => { stopTalk(); stopListen(true); stopVideoStream(); });
+addEventListener('pagehide', () => {
+  clearInterval(recTimer); recTimer = 0;
+  if (recorder && recorder.state === 'recording') { try { recorder.stop(); } catch (e) {} }
+  recorder = null;
+  if (stillUrl) { URL.revokeObjectURL(stillUrl); stillUrl = ''; }
+  stopTalk(); stopListen(true); stopVideoStream();
+  if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; listenGain = null; }
+});
 $('btn_talk_lock').onclick = () => {
   if (talkLocked || talkWant) { stopTalk(); return; }
   talkLocked = true;
@@ -617,7 +658,7 @@ function fixedTz(o) {
 const iana = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 const myTz = TZ[iana] || fixedTz(-new Date().getTimezoneOffset());
 function fillTz(cur) {
-  const s = $('tz'); s.innerHTML = '';
+  const s = $('tz'); s.replaceChildren();
   const seen = {};
   for (const [k, v] of Object.entries(TZ)) { if (seen[v + k]) continue; seen[v + k] = 1; s.add(new Option(k, v)); }
   if (cur && ![...s.options].some(o => o.value === cur)) s.add(new Option('Current: ' + cur, cur));
@@ -634,14 +675,17 @@ const EV = { motion: 'Motion', person: 'Person', pet: 'Pet', vehicle: 'Vehicle',
 const pending = {};
 let calWatch = false;
 
-function setOnline(on) {
+function setOnline(on, label) {
   $('online').classList.toggle('off', !on);
-  $('online_t').textContent = on ? 'Online' : 'Not answering';
+  $('online_t').textContent = label || (on ? 'Online' : 'Not answering');
 }
 
 async function refresh() {
-  if (document.hidden) return;
-  const s = await get('/api/status');
+  if (document.hidden || authStopped) return;
+  refBusy++;
+  let s;
+  try { s = await get('/api/status'); } finally { refBusy--; }
+  if (authStopped) return;
   setOnline(!!s);
   if (!s) return;
   st = s;
@@ -655,8 +699,9 @@ async function refresh() {
 
   if (!pending.tracking) setSwitch('tracking', s.tracking == 1);
   if (!pending.highlight) setSwitch('highlight', s.highlight == 1);
-  $('ev').innerHTML = Object.entries(s.events || {}).map(([k, v]) =>
+  const evHtml = Object.entries(s.events || {}).map(([k, v]) =>
     '<span class="chip' + (v ? ' on' : '') + '">' + esc(EV[k] || k) + '</span>').join('');
+  if (evHtml !== lastEv) { lastEv = evHtml; $('ev').innerHTML = evHtml; }
 
   const c = s.ptz_cal || {}, uncal = c.state !== 'running' && s.ptz_calibrated === false;
   $('pos').classList.toggle('bad', uncal);
@@ -695,7 +740,7 @@ document.querySelectorAll('[data-m]').forEach(b => {
 let activeKeyDir = null;
 const KEY_MAP = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
 document.addEventListener('keydown', e => {
-  if (!$('ptz_keys').checked || e.repeat) return;
+  if (!$('ptz_keys').checked || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   if (currentView !== 'live' || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(document.activeElement.tagName)) return;
   const dir = KEY_MAP[e.key];
   if (!dir) return;
@@ -753,9 +798,9 @@ async function loadPresets() {
       '<div class="preset-head"><span>Preset ' + i + '</span>' + (p ? '<span class="ok">●</span>' : '') + '</div>' +
       '<div class="preset-coords">' + (p ? ('P ' + Number(p.pan).toFixed(2) + ' · T ' + Number(p.tilt).toFixed(2)) : 'Empty') + '</div>' +
       '<div class="preset-acts">' +
-      (p ? '<button class="go" data-pg="' + i + '">Go</button>' : '') +
-      '<button data-ps="' + i + '">Save</button>' +
-      (p ? '<button class="del" data-pd="' + i + '" title="Delete preset">×</button>' : '') +
+      (p ? '<button type="button" class="go" data-pg="' + i + '" aria-label="Go to Preset ' + i + '">Go</button>' : '') +
+      '<button type="button" data-ps="' + i + '" aria-label="Save Preset ' + i + '">Save</button>' +
+      (p ? '<button type="button" class="del" data-pd="' + i + '" title="Delete preset" aria-label="Delete Preset ' + i + '">×</button>' : '') +
       '</div></div>';
   }
   $('presets_grid').innerHTML = html;
@@ -797,11 +842,11 @@ async function loadVfPanel() {
   $('vf_banner_t').textContent = avail && data.status && data.status.mode === 'vf'
     ? 'Vendor-free media stack (vf) ACTIVE on camera'
     : avail ? 'Vendor app mode: the settings apply in vf boots' : 'This camera has no vf settings (cctv-sd v0.8)';
-  const vals = data.values || {}, shown = {}, byGroup = {};
-  for (const item of (data.schema || [])) {
-    const grp = VF_GROUPS[item.key.split('.')[0]] || 'Other';
-    (byGroup[grp] = byGroup[grp] || []).push(item);
-  }
+  const vals = data.values || {}, shown = {};
+  const groupOf = item => VF_GROUPS[item.key.split('.')[0]] || 'Other';
+  const byGroup = typeof Object.groupBy === 'function'
+    ? Object.groupBy(data.schema || [], groupOf)
+    : Object.fromEntries([...(data.schema || []).reduce((m, it) => m.set(groupOf(it), [...(m.get(groupOf(it)) || []), it]), new Map())]);
   let html = '';
   for (const [grp, items] of Object.entries(byGroup)) {
     html += '<section><h2 class="hdr">' + esc(grp) + '</h2><div class="group">';
@@ -810,15 +855,15 @@ async function loadVfPanel() {
       shown[it.key] = cur;
       let ctrl = '';
       if (it.type === 'enum') {
-        ctrl = '<select class="field vf-in" data-k="' + esc(it.key) + '"' + dis + '>' +
+        ctrl = '<select class="field vf-in" data-k="' + esc(it.key) + '" aria-label="' + esc(it.key) + '"' + dis + '>' +
           it.choices.map(c => '<option value="' + esc(c) + '"' + (cur === String(c) ? ' selected' : '') + '>' + esc(c) + '</option>').join('') +
           '</select>';
       } else if (it.type === 'bool') {
-        ctrl = '<button class="sw vf-sw' + (cur === '1' ? ' on' : '') + '" role="switch" aria-checked="' + (cur === '1') + '" aria-label="' + esc(it.key) + '" data-k="' + esc(it.key) + '" data-v="' + (cur === '1' ? 1 : 0) + '"' + dis + '></button>';
+        ctrl = '<button class="sw vf-sw' + (cur === '1' ? ' on' : '') + '" type="button" role="switch" aria-checked="' + (cur === '1') + '" aria-label="' + esc(it.key) + '" data-k="' + esc(it.key) + '" data-v="' + (cur === '1' ? 1 : 0) + '"' + dis + '></button>';
       } else if (it.type === 'int') {
-        ctrl = '<input type="number" class="field vf-in" data-k="' + esc(it.key) + '" min="' + esc(it.min) + '" max="' + esc(it.max) + '" value="' + esc(cur) + '"' + dis + '>';
+        ctrl = '<input type="number" class="field vf-in" data-k="' + esc(it.key) + '" aria-label="' + esc(it.key) + '" min="' + esc(it.min) + '" max="' + esc(it.max) + '" value="' + esc(cur) + '"' + dis + '>';
       } else {
-        ctrl = '<input class="field vf-in" data-k="' + esc(it.key) + '" maxlength="' + esc(it.max) + '" value="' + esc(cur) + '"' + dis + '>';
+        ctrl = '<input type="text" class="field vf-in" data-k="' + esc(it.key) + '" aria-label="' + esc(it.key) + '" maxlength="' + esc(it.max) + '" value="' + esc(cur) + '"' + dis + '>';
       }
       html += '<div class="cell"><div class="grow"><p class="title">' + esc(it.key) +
         (it.live ? '' : ' <span class="subt">(restarts)</span>') + '</p><p class="subt">' + esc(it.help) +
@@ -826,7 +871,7 @@ async function loadVfPanel() {
     }
     html += '</div></section>';
   }
-  if (avail) html += '<button class="btn" id="save_vf">Apply VF Settings</button>';
+  if (avail) html += '<button type="button" class="btn" id="save_vf">Apply VF Settings</button>';
   $('vf_groups').innerHTML = html;
   $('vf_groups').querySelectorAll('.vf-sw').forEach(b => b.onclick = () => {
     const on = b.dataset.v != 1;
@@ -835,7 +880,7 @@ async function loadVfPanel() {
   if (avail) $('save_vf').onclick = async () => {
     // only what the user changed: saving one setting must never write another one
     const d = {};
-    $('vf_groups').querySelectorAll('.vf-in').forEach(el => { if (el.value !== '' && el.value !== shown[el.dataset.k]) d[el.dataset.k] = el.value; });
+    $('vf_groups').querySelectorAll('.vf-in').forEach(el => { if ((el.type === 'text' || el.value !== '') && el.value !== shown[el.dataset.k]) d[el.dataset.k] = el.value; });
     $('vf_groups').querySelectorAll('.vf-sw').forEach(el => { if (String(el.dataset.v) !== shown[el.dataset.k]) d[el.dataset.k] = el.dataset.v; });
     if (!Object.keys(d).length) { say('msg_vf', { ok: true, msg: 'Nothing changed' }); return; }
     const j = await post('/api/vf/config', d);
@@ -886,7 +931,10 @@ $('save_ntp').onclick = async () => say('msg_time', await post('/api/config', { 
 $('sync_now').onclick = async () => say('msg_time', await post('/api/time', { epoch: Math.floor(Date.now() / 1000) }), 'Clock synced');
 // Gateway
 async function loadGatewayInfo() {
-  const g = await get('/api/gateway/info');
+  if (authStopped) return;
+  gwBusy++;
+  let g;
+  try { g = await get('/api/gateway/info'); } finally { gwBusy--; }
   if (!g) return;
   gwInfo = g;
   $('own_page').href = 'http://' + g.camera_host + (g.http_port === 80 ? '' : ':' + g.http_port) + '/';
@@ -932,8 +980,10 @@ function rows(id, list) {
   if (el) el.innerHTML = list.map(x => '<div class="cell"><p class="k">' + x[0] + '</p><p class="v">' + x[1] + '</p></div>').join('');
 }
 async function debug() {
-  if (document.hidden) return;
-  const d = await get('/api/debug');
+  if (document.hidden || authStopped) return;
+  dbgBusy++;
+  let d;
+  try { d = await get('/api/debug'); } finally { dbgBusy--; }
   if (!d) return;
   dbg = d;
   const t = new Date(Date.parse(d.time_utc));
@@ -1010,6 +1060,6 @@ loadConfig();
 loadPresets();
 debug();
 loadGatewayInfo();
-setInterval(refresh, 1500);
-setInterval(() => { if (!document.hidden) { debug(); loadGatewayInfo(); } }, 3000);
+setInterval(() => { if (!refBusy) refresh(); }, 1500);
+setInterval(() => { if (!document.hidden && !authStopped) { if (!dbgBusy) debug(); if (!gwBusy) loadGatewayInfo(); } }, 3000);
 setInterval(watchVideo, 1000);

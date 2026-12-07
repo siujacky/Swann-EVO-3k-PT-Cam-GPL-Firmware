@@ -12,7 +12,9 @@ cp "${2:-$HERE/out/cctv-mediad}" "$W/cctv-mediad"
 cp "$HERE/test_together.py" "$HERE/test_cctv_mediad.py" "$W/"
 mkdir "$W/bin"
 for c in reboot killall busybox; do printf '#!/bin/sh\necho "[fake] %s $*" >&2\nexit 0\n' "$c" > "$W/bin/$c"; chmod +x "$W/bin/$c"; done
-sed -i "s#^RECORDINGS = .*#RECORDINGS = Path('$(cd "$HERE/../../sdimage/tests" && pwd)')#" "$W/test_cctv_mediad.py"
+REC="$HERE/../../sdimage/tests"
+[ -d "$REC" ] || REC="${CACHE_REPO:-/mnt/c/cctv-1}/sdimage/tests"
+sed -i "s#^RECORDINGS = .*#RECORDINGS = Path('$( [ -d "$REC" ] && (cd "$REC" && pwd) || echo /run/recordings )')#" "$W/test_cctv_mediad.py"
 unshare -rmnpfu --kill-child --mount-proc bash -c '
   T=$1
   ip link set lo up
@@ -26,11 +28,11 @@ unshare -rmnpfu --kill-child --mount-proc bash -c '
   mkdir -p /run/mnt/persist/cctv /run/mnt/config /var/log/main /var/log/onvifd /run/wpa_supplicant
   printf "{\"Name\":\"SWIFI SE3KPT\",\"Motion Tracking\":0,\"Highlight Detection\":1,\"Live Video Quality\":2}" > /run/mnt/config/swann_config.dat
   printf "name=cctv-test\n" > /run/mnt/persist/cctv/camera.conf
-  cp -r "$(readlink -f "$2")" /run/recordings
+  if [ -d "$2" ]; then cp -r "$(readlink -f "$2")" /run/recordings; else mkdir -p /run/recordings; fi
   sed -i "s#^RECORDINGS = .*#RECORDINGS = Path(\"/run/recordings\")#" "$T/test_cctv_mediad.py"
   mount --bind /run/mnt /mnt
   echo station > /tmp/net_mode
   echo 192.168.4.254 > /tmp/gateway
   export PATH=$T/bin:$PATH
   timeout 180 python3 -B "$T/test_together.py" "$T" "$T/onvifd" "$T/cctv-mediad"
-' _ "$W" "$HERE/../../sdimage/tests"
+' _ "$W" "$REC"

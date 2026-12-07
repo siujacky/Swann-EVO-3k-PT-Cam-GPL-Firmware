@@ -1799,7 +1799,10 @@ static void client_handle_http(struct client *c) {
         return;
     }
     if (!g_conf_ok || !g_secret_ok) { http_refuse(c, 503, "the camera's settings cannot be read"); return; }
-    if (want == CK_WS_TALK) { /* talk allowed with or without password (still requires own Origin + HMAC 't' token) */ }
+    if (want == CK_WS_TALK && !g_pass[0]) {
+        http_refuse(c, 403, "set a camera password before using two-way talk");
+        return;
+    }
     uint8_t nonce[8];
     int64_t exp = 0;
     find_hdr(req, "Sec-WebSocket-Protocol", proto, sizeof proto);
@@ -2098,7 +2101,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     cctv_log("listening on %s:%d (upstream rtsp://%s:%d, uid %d, camera password %s)", g_bind_addr, g_listen_port,
-             g_rtsp_host, g_rtsp_port, (int)getuid(), g_pass[0] ? "set" : "not set (talk open)");
+             g_rtsp_host, g_rtsp_port, (int)getuid(), g_pass[0] ? "set" : "not set (talk disabled)");
 
     while (!g_stop) {
         int64_t now = now_ms();

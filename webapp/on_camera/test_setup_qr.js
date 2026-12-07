@@ -32,6 +32,7 @@ function makeDom(fetchImpl) {
       classList: { toggle(c, on) { if (on === undefined) on = !cls.has(c); if (on) cls.add(c); else cls.delete(c); return on; },
                    add(c) { cls.add(c); }, remove(c) { cls.delete(c); }, contains(c) { return cls.has(c); } },
       add(o) { this.options.push(o); },
+      replaceChildren() { Object.assign(this, { innerHTML: '', textContent: '', options: [] }); },
     };
     return (els[id] = new Proxy(base, { get: (t, p) => (p in t ? t[p] : any()), set: (t, p, v) => { t[p] = v; return true; } }));
   }
